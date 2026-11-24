@@ -10,7 +10,7 @@ import importlib
 import os
 import re
 
-_SPI_PANELS = {'ili9341', 'st7789'}
+_SPI_PANELS = {'ili9341', 'st7789', 'sh1106'}
 _PREFERENCE = ('sdl2', 'x11', 'spi')
 
 

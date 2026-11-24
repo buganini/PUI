@@ -59,6 +59,8 @@ class Application(LPUIView):
             stack.extend(node.children)
         title = (window.title if window is not None and window.title else self.title) or ''
         parts = self._driver.split('#')
+        if parts[0].strip().lower() not in ('sdl2', 'x11', 'headless'):
+            return self._driver, title  # a panel has its own resolution
         if any(part.split('=', 1)[0].strip() in ('width', 'height') for part in parts[1:]):
             return self._driver, title  # explicit display size wins
         size = window.preferred_size if window is not None else None

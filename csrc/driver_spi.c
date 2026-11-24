@@ -10,33 +10,7 @@
 #include <sys/ioctl.h>
 #include <linux/spi/spidev.h>
 
-/* GPIO via /sys/class/gpio (works without root on most RPi setups). */
-static int gpio_export(int pin)
-{
-    char buf[64];
-    int fd = open("/sys/class/gpio/export", O_WRONLY);
-    if (fd < 0) return -1;
-    int n = snprintf(buf, sizeof(buf), "%d", pin);
-    write(fd, buf, n);
-    close(fd);
-    /* Set direction to output. */
-    snprintf(buf, sizeof(buf), "/sys/class/gpio/gpio%d/direction", pin);
-    fd = open(buf, O_WRONLY);
-    if (fd < 0) return -1;
-    write(fd, "out", 3);
-    close(fd);
-    return 0;
-}
-
-static void gpio_set(int pin, int value)
-{
-    char buf[64];
-    snprintf(buf, sizeof(buf), "/sys/class/gpio/gpio%d/value", pin);
-    int fd = open(buf, O_WRONLY);
-    if (fd < 0) return;
-    write(fd, value ? "1" : "0", 1);
-    close(fd);
-}
+#include "linux_gpio.h"
 
 /* ---- SPI state ---- */
 
@@ -44,6 +18,7 @@ static int s_spi_fd = -1;
 static int s_dc_pin = -1;
 static int s_rst_pin = -1;
 static int s_bl_pin = -1;
+static uint32_t s_speed = 24000000;
 static uint8_t *s_fb = NULL;
 static lv_display_t *s_disp = NULL;
 
@@ -53,7 +28,7 @@ static void spi_send(const uint8_t *data, size_t len, int is_data)
     struct spi_ioc_transfer tr = {
         .tx_buf = (unsigned long)data,
         .len = len,
-        .speed_hz = 24000000,
+        .speed_hz = s_speed,
     };
     ioctl(s_spi_fd, SPI_IOC_MESSAGE(1), &tr);
 }
@@ -132,7 +107,7 @@ lv_display_t *pui_drv_spi_init(const pui_display_config_t *cfg)
     }
 
     uint8_t mode = SPI_MODE_0;
-    uint32_t speed = cfg->baudrate;
+    uint32_t speed = s_speed = cfg->baudrate > 0 ? (uint32_t)cfg->baudrate : 24000000;
     ioctl(s_spi_fd, SPI_IOC_WR_MODE, &mode);
     ioctl(s_spi_fd, SPI_IOC_WR_MAX_SPEED_HZ, &speed);
 
@@ -141,11 +116,7 @@ lv_display_t *pui_drv_spi_init(const pui_display_config_t *cfg)
     s_bl_pin = cfg->backlight;
 
     if (s_dc_pin >= 0) gpio_export(s_dc_pin);
-    if (s_rst_pin >= 0) {
-        gpio_export(s_rst_pin);
-        gpio_set(s_rst_pin, 0); usleep(100000);
-        gpio_set(s_rst_pin, 1); usleep(100000);
-    }
+    gpio_reset(s_rst_pin);
     if (s_bl_pin >= 0) {
         gpio_export(s_bl_pin);
         gpio_set(s_bl_pin, 1);

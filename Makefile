@@ -66,6 +66,7 @@ lvgl_x11: build_lvgl_x11
 lvgl_test:
 	PYTHONPATH=. $(LVGL_PYTHON) tests/lvgl_cookbook.py
 	PYTHONPATH=. $(LVGL_PYTHON) tests/lvgl_native_windows.py
+	PYTHONPATH=. $(LVGL_PYTHON) tests/lvgl_sh1106.py
 	PYTHONPATH=. $(LVGL_PYTHON) tests/lvgl_cookbook_snapshots.py build-lvgl-snapshots
 
 debug:

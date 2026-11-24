@@ -10,8 +10,10 @@
 static void config_defaults(pui_display_config_t *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
-    cfg->width = 800;
-    cfg->height = 600;
+    cfg->width = 0;   /* resolved per driver after parsing */
+    cfg->height = 0;
+    cfg->x_offset = PUI_OFFSET_UNSET;
+    cfg->y_offset = PUI_OFFSET_UNSET;
     cfg->rotation = 0;
     cfg->spi_bus = 0;
     cfg->spi_device = 0;
@@ -19,7 +21,17 @@ static void config_defaults(pui_display_config_t *cfg)
     cfg->cs = -1;
     cfg->reset = -1;
     cfg->backlight = -1;
-    cfg->baudrate = 24000000;
+    cfg->baudrate = 0;
+    cfg->i2c_bus = 1;
+    cfg->address = 0x3C;
+}
+
+/* Fixed panels have a native resolution; desktop windows default to 800x600. */
+static void config_resolve(pui_display_config_t *cfg)
+{
+    int panel = strcmp(cfg->driver, "sh1106") == 0;
+    if (cfg->width <= 0) cfg->width = panel ? 128 : 800;
+    if (cfg->height <= 0) cfg->height = panel ? 64 : 600;
 }
 
 static int parse_bool(const char *val)
@@ -32,6 +44,7 @@ static int parse_driver_config(const char *input, pui_display_config_t *cfg)
     config_defaults(cfg);
     if (!input || !*input) {
         strcpy(cfg->driver, "sdl2");
+        config_resolve(cfg);
         return 0;
     }
     /* Work on a copy so we can tokenize. */
@@ -69,8 +82,12 @@ static int parse_driver_config(const char *input, pui_display_config_t *cfg)
         else if (strcmp(key, "reset") == 0)        cfg->reset = atoi(val);
         else if (strcmp(key, "backlight") == 0)    cfg->backlight = atoi(val);
         else if (strcmp(key, "baudrate") == 0)     cfg->baudrate = atoi(val);
+        else if (strcmp(key, "bus") == 0)          snprintf(cfg->bus, sizeof(cfg->bus), "%s", val);
+        else if (strcmp(key, "i2c_bus") == 0)      cfg->i2c_bus = atoi(val);
+        else if (strcmp(key, "address") == 0)      cfg->address = (int)strtol(val, NULL, 0);
     }
     free(buf);
+    config_resolve(cfg);
     return 0;
 }
 
@@ -95,6 +112,8 @@ extern int pui_drv_x11_alive(void);
 #ifdef PUI_DRV_SPI
 extern lv_display_t *pui_drv_spi_init(const pui_display_config_t *cfg);
 extern void pui_drv_spi_deinit(void);
+extern lv_display_t *pui_drv_sh1106_init(const pui_display_config_t *cfg);
+extern void pui_drv_sh1106_deinit(void);
 #endif
 
 /* ---- Headless driver (always available; used for tests and snapshots) ---- */
@@ -203,6 +222,8 @@ int pui_lvgl_init(const char *driver_config, const char *title)
 #ifdef PUI_DRV_SPI
     if (strcmp(s_config.driver, "ili9341") == 0 || strcmp(s_config.driver, "st7789") == 0)
         disp = pui_drv_spi_init(&s_config);
+    if (strcmp(s_config.driver, "sh1106") == 0)
+        disp = pui_drv_sh1106_init(&s_config);
 #endif
 
     s_input_count = 0;
@@ -261,6 +282,8 @@ void pui_lvgl_deinit(void)
 #ifdef PUI_DRV_SPI
     if (strcmp(s_config.driver, "ili9341") == 0 || strcmp(s_config.driver, "st7789") == 0)
         pui_drv_spi_deinit();
+    if (strcmp(s_config.driver, "sh1106") == 0)
+        pui_drv_sh1106_deinit();
 #endif
     /* SDL's own SDL_QUIT handling may already have deinitialized LVGL. */
     if (lv_is_initialized()) lv_deinit();

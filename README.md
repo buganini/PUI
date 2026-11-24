@@ -107,6 +107,12 @@ has not been compiled or tested on hardware and is not usable yet. On the Pi, ad
 `/boot/cmdline.txt` on older releases) so one SPI transfer can carry a whole
 drawing chunk; the default limit is 4096 bytes.
 
+The same build has an `sh1106` driver for SH1106 monochrome OLEDs (128x64 by
+default), also untested on hardware. `bus=spi4` uses a D/C pin (`dc=`), `bus=spi3`
+sends 9-bit words without one, and `bus=i2c` uses `/dev/i2c-<i2c_bus>` at
+`address` (defaults 1 and 0x3C); without `bus=`, `dc=` selects spi4 and otherwise
+spi3. For example `sh1106#bus=i2c#rotation=180` or `sh1106#dc=25#reset=24`.
+
 Text uses LVGL's bundled Montserrat fonts. See the
 [backend notes](PUI/doc/Reference.html#backend-installation) and
 [remaining work](notes/lvgl-progress.md).

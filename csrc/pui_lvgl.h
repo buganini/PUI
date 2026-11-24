@@ -20,12 +20,17 @@ typedef struct {
     int  color_invert;
     int  spi_bus, spi_device;
     int  dc, cs, reset, backlight;
-    int  baudrate;
+    int  baudrate;             /* 0: the driver's default */
+    char bus[8];               /* sh1106: spi4, spi3 or i2c */
+    int  i2c_bus, address;     /* sh1106 over I2C: /dev/i2c-N and 7-bit address */
 } pui_display_config_t;
+
+/* x_offset/y_offset left out of the driver string; a driver picks its own. */
+#define PUI_OFFSET_UNSET (-32768)
 
 
 /* Parse "driver#key=val#..." and bring up the display.
-   Drivers: headless (always), sdl2, x11, ili9341/st7789 (SPI).
+   Drivers: headless (always), sdl2, x11, ili9341/st7789/sh1106 (spi build).
    title names the desktop window (SDL2/X11). Returns 0 on success, -1 on error. */
 int  pui_lvgl_init(const char *driver_config, const char *title);
 void pui_lvgl_deinit(void);

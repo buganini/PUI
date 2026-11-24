@@ -519,6 +519,8 @@ for drv in drivers:
     src = os.path.join(csrc_dir, f"driver_{drv}.c")
     if os.path.exists(src):
         sources.append(src)
+    if drv == "spi":
+        sources.append(os.path.join(csrc_dir, "driver_sh1106.c"))  # SH1106 OLED over SPI or I2C
 
     if drv == "x11":
         try:

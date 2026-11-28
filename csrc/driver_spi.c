@@ -1,5 +1,13 @@
 #ifdef PUI_DRV_SPI
 
+/* ILI9341 and ST7789 TFT LCDs over 4-wire SPI. Both take MIPI DCS commands:
+   a column/row window (0x2A/0x2B), then pixels (0x2C), with MADCTL (0x36)
+   setting the scan direction, which is how the display is rotated.
+
+   LVGL renders RGB565_SWAPPED, the byte order the panels read (high byte
+   first), in partial buffers; transfers are split to fit the spidev
+   default buffer size. */
+
 #include "pui_lvgl.h"
 #include <lvgl.h>
 #include <fcntl.h>
@@ -12,7 +20,13 @@
 
 #include "linux_gpio.h"
 
-/* ---- SPI state ---- */
+#define MADCTL_MY  0x80  /* row address order */
+#define MADCTL_MX  0x40  /* column address order */
+#define MADCTL_MV  0x20  /* row/column exchange */
+#define MADCTL_BGR 0x08
+#define SPI_CHUNK  4096  /* spidev's default bufsiz */
+
+/* ---- bus ---- */
 
 static int s_spi_fd = -1;
 static int s_dc_pin = -1;
@@ -22,68 +36,74 @@ static uint32_t s_speed = 24000000;
 static uint8_t *s_fb = NULL;
 static lv_display_t *s_disp = NULL;
 
-static void spi_send(const uint8_t *data, size_t len, int is_data)
+static int transfer_spi(int is_data, const uint8_t *data, size_t len)
 {
     gpio_set(s_dc_pin, is_data);
-    struct spi_ioc_transfer tr = {
-        .tx_buf = (unsigned long)data,
-        .len = len,
-        .speed_hz = s_speed,
-    };
-    ioctl(s_spi_fd, SPI_IOC_MESSAGE(1), &tr);
+    struct spi_ioc_transfer tr;
+    memset(&tr, 0, sizeof(tr));
+    tr.tx_buf = (unsigned long)data;
+    tr.len = (uint32_t)len;
+    tr.speed_hz = s_speed;
+    return ioctl(s_spi_fd, SPI_IOC_MESSAGE(1), &tr) < 0 ? -1 : 0;
+}
+
+/* One transfer per chunk; the tests replace it with a fake controller. */
+static int (*s_transfer)(int is_data, const uint8_t *data, size_t len) = transfer_spi;
+
+static void spi_send(const uint8_t *data, size_t len, int is_data)
+{
+    while (len > 0) {
+        size_t n = len < SPI_CHUNK ? len : SPI_CHUNK;
+        s_transfer(is_data, data, n);
+        data += n;
+        len -= n;
+    }
 }
 
 static void spi_cmd(uint8_t cmd)  { spi_send(&cmd, 1, 0); }
 static void spi_data(const uint8_t *d, size_t n) { spi_send(d, n, 1); }
+static void spi_cmd1(uint8_t cmd, uint8_t value) { spi_cmd(cmd); spi_data(&value, 1); }
 
-/* ---- ILI9341 init ---- */
+/* ---- controllers ---- */
 
-static void ili9341_init(int w, int h)
+/* MADCTL bits for a clockwise rotation, applied on top of the panel's
+   rotation-0 value. */
+static uint8_t rotation_bits(int rotation)
 {
-    spi_cmd(0x01); usleep(150000); /* SW reset */
-    spi_cmd(0x11); usleep(500000); /* Sleep out */
-    spi_cmd(0x3A); { uint8_t d = 0x55; spi_data(&d, 1); } /* 16-bit color */
-    spi_cmd(0x36); { uint8_t d = 0x48; spi_data(&d, 1); } /* Memory access */
-    spi_cmd(0x29); usleep(100000); /* Display on */
+    switch (rotation) {
+    case 90:  return MADCTL_MV | MADCTL_MX;
+    case 180: return MADCTL_MX | MADCTL_MY;
+    case 270: return MADCTL_MV | MADCTL_MY;
+    default:  return 0;
+    }
 }
 
-/* ---- ST7789 init ---- */
-
-static void st7789_init(int w, int h)
+static void controller_init(const pui_display_config_t *cfg)
 {
-    spi_cmd(0x01); usleep(150000);
-    spi_cmd(0x11); usleep(500000);
-    spi_cmd(0x3A); { uint8_t d = 0x55; spi_data(&d, 1); }
-    spi_cmd(0x36); { uint8_t d = 0x00; spi_data(&d, 1); }
-    spi_cmd(0x21); /* Inversion on (typical for ST7789) */
-    spi_cmd(0x29); usleep(100000);
+    int ili9341 = strcmp(cfg->driver, "ili9341") == 0;
+    /* ILI9341 modules are BGR and mirrored in X at rotation 0. */
+    uint8_t madctl = (ili9341 ? MADCTL_MX | MADCTL_BGR : 0) ^ rotation_bits(cfg->rotation);
+    spi_cmd(0x01); usleep(150000);  /* software reset */
+    spi_cmd(0x11); usleep(500000);  /* sleep out */
+    spi_cmd1(0x3A, 0x55);           /* 16-bit pixels */
+    spi_cmd1(0x36, madctl);
+    if (!ili9341) spi_cmd(0x21);    /* ST7789 panels need inversion on */
+    spi_cmd(0x29); usleep(100000);  /* display on */
 }
 
-/* ---- LVGL flush callback ---- */
+/* ---- LVGL ---- */
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
     int x1 = area->x1, y1 = area->y1, x2 = area->x2, y2 = area->y2;
-
-    /* Column address set */
-    spi_cmd(0x2A);
     uint8_t ca[] = { x1 >> 8, x1 & 0xFF, x2 >> 8, x2 & 0xFF };
-    spi_data(ca, 4);
-
-    /* Row address set */
-    spi_cmd(0x2B);
     uint8_t ra[] = { y1 >> 8, y1 & 0xFF, y2 >> 8, y2 & 0xFF };
-    spi_data(ra, 4);
-
-    /* Memory write */
-    spi_cmd(0x2C);
-    size_t len = (x2 - x1 + 1) * (y2 - y1 + 1) * 2; /* RGB565 */
-    spi_data(px_map, len);
-
+    spi_cmd(0x2A); spi_data(ca, 4);  /* column window */
+    spi_cmd(0x2B); spi_data(ra, 4);  /* row window */
+    spi_cmd(0x2C);                   /* memory write */
+    spi_data(px_map, (size_t)(x2 - x1 + 1) * (y2 - y1 + 1) * 2);
     lv_display_flush_ready(disp);
 }
-
-/* ---- Tick callback ---- */
 
 #include <time.h>
 
@@ -94,7 +114,30 @@ static uint32_t tick_get(void)
     return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 }
 
-/* ---- Public API ---- */
+/* Controller setup and the LVGL display, once the bus is open. */
+static lv_display_t *lcd_start(const pui_display_config_t *cfg)
+{
+    int r = cfg->rotation;
+    if (r != 0 && r != 90 && r != 180 && r != 270) {
+        fprintf(stderr, "pui_lvgl: %s rotation must be 0, 90, 180 or 270\n", cfg->driver);
+        return NULL;
+    }
+    controller_init(cfg);
+
+    int w = cfg->width, h = cfg->height;
+    if (r == 90 || r == 270) { int t = w; w = h; h = t; }
+
+    s_disp = lv_display_create(w, h);
+    if (!s_disp) return NULL;
+    lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565_SWAPPED);
+    uint32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565_SWAPPED);
+    size_t buf_size = (size_t)stride * (h / 10 > 0 ? h / 10 : 1);  /* ~10% of the screen */
+    s_fb = (uint8_t *)malloc(buf_size);
+    if (!s_fb) return NULL;
+    lv_display_set_buffers(s_disp, s_fb, NULL, (uint32_t)buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(s_disp, flush_cb);
+    return s_disp;
+}
 
 lv_display_t *pui_drv_spi_init(const pui_display_config_t *cfg)
 {
@@ -122,24 +165,8 @@ lv_display_t *pui_drv_spi_init(const pui_display_config_t *cfg)
         gpio_set(s_bl_pin, 1);
     }
 
-    if (strcmp(cfg->driver, "ili9341") == 0)
-        ili9341_init(cfg->width, cfg->height);
-    else
-        st7789_init(cfg->width, cfg->height);
-
     lv_tick_set_cb(tick_get);
-
-    int w = cfg->width, h = cfg->height;
-    if (cfg->rotation == 90 || cfg->rotation == 270) { int t = w; w = h; h = t; }
-
-    s_disp = lv_display_create(w, h);
-    size_t buf_size = w * h / 10 * 2; /* ~10% of screen, RGB565 */
-    s_fb = (uint8_t *)malloc(buf_size);
-    lv_display_set_buffers(s_disp, s_fb, NULL, buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
-    lv_display_set_flush_cb(s_disp, flush_cb);
-    lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
-
-    return s_disp;
+    return lcd_start(cfg);
 }
 
 void pui_drv_spi_deinit(void)

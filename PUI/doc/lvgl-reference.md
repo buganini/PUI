@@ -122,22 +122,32 @@ Renders without a window, for tests and snapshots; `width` and `height` default 
 
 ### ili9341, st7789
 
-SPI TFT LCDs over `/dev/spidev<spi_bus>.<spi_device>`. **Work in progress:** not
-tested on hardware.
+SPI TFT LCDs over `/dev/spidev<spi_bus>.<spi_device>`. **Not tested on hardware.**
+LVGL renders RGB565 in the panel's byte order into a buffer of a tenth of the
+screen; rotation sets the controller's scan direction (MADCTL), and transfers
+are split into 4096-byte chunks, spidev's default limit. ILI9341 starts mirrored
+in X with BGR colour order and ST7789 with inversion on, as most modules need.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `width`, `height` | 800x600 | Panel size; set it to the panel's resolution |
-| `rotation` (or `rotate`) | 0 | 0, 90, 180 or 270 |
+| `width`, `height` | 240x320 | Panel size in its native (portrait) orientation; ST7789 modules also come as 240x240, 135x240 or 170x320 |
+| `rotation` (or `rotate`) | 0 | 0, 90, 180 or 270, clockwise |
 | `spi_bus`, `spi_device` | 0, 0 | spidev device |
 | `baudrate` | 24000000 | SPI clock in Hz |
 | `dc` | — | D/C GPIO |
 | `reset` | — | Active-low reset GPIO, pulsed at start |
 | `backlight` | — | Backlight GPIO, on while running |
 
-On a Pi, add `spidev.bufsiz=65536` to the kernel command line
-(`/boot/firmware/cmdline.txt`, or `/boot/cmdline.txt` on older releases) so one
-SPI transfer can carry a drawing chunk; the default limit is 4096 bytes.
+For example, a 240x320 module on `spi0` with CS on CE0 (GPIO 8), D/C on GPIO 25,
+reset on GPIO 24 and the backlight on GPIO 9, in landscape:
+
+```text
+ili9341#width=240#height=320#rotate=90#dc=25#reset=24#backlight=9
+st7789#width=240#height=320#rotate=90#dc=25#reset=24#backlight=9
+```
+
+Colours come from the theme (`mono` by default).
+
 
 ### sh1106
 
@@ -151,11 +161,7 @@ and, depending on layout gaps, 4 to 6 rows.
 | --- | --- | --- |
 | `bus` | `spi4` with `dc`, else `spi3` | `spi4`: SPI with a D/C GPIO; `spi3`: 9-bit SPI words without one; `i2c` |
 | `width`, `height` | 128x64 | `width` up to 132, `height` a multiple of 8 up to 64 |
-| `x_offset` | centred | First column in the controller's 132-column RAM |
-| `y_offset` | 0 | Display offset (COM shift), 0–63 |
 | `rotation` (or `rotate`) | 0 | 0, 90, 180 or 270, clockwise |
-| `flip_x`, `flip_y` | off | Mirror in the controller |
-| `color_invert` | off | Inverted display |
 | `spi_bus`, `spi_device` | 0, 0 | spidev device for `spi4`/`spi3` |
 | `baudrate` | 4000000 | SPI clock in Hz |
 | `dc` | — | D/C GPIO for `spi4` |
@@ -163,7 +169,7 @@ and, depending on layout gaps, 4 to 6 rows.
 | `i2c_bus`, `address` | 1, 0x3C | `/dev/i2c-<i2c_bus>` and the 7-bit address for `i2c` |
 
 The Waveshare 1.3inch OLED HAT uses 4-wire SPI on CE0 with D/C on GPIO 24 and
-reset on GPIO 25: `sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=0`.
+reset on GPIO 25: `sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=0#theme=mono#font_size=8`.
 [lvgl_sh1106.py](../examples/lvgl_sh1106.py) shows it.
 
 ### Raspberry Pi setup
@@ -197,4 +203,4 @@ os.environ['PUI_LVGL_DRIVER'] = 'headless#width=1024#height=768'
 
 `make lvgl_test` runs the headless interaction tests, opens and closes real SDL2
 and X11 windows (X11 on a private Xvfb, skipped when unavailable), checks the
-SH1106 driver against a fake bus, and renders every cookbook page to PNG.
+SH1106, ILI9341 and ST7789 drivers against fake buses (`tests/lvgl_panels.py`), and renders every cookbook page to PNG.

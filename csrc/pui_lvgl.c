@@ -12,8 +12,6 @@ static void config_defaults(pui_display_config_t *cfg)
     memset(cfg, 0, sizeof(*cfg));
     cfg->width = 0;   /* resolved per driver after parsing */
     cfg->height = 0;
-    cfg->x_offset = PUI_OFFSET_UNSET;
-    cfg->y_offset = PUI_OFFSET_UNSET;
     cfg->rotation = 0;
     cfg->spi_bus = 0;
     cfg->spi_device = 0;
@@ -29,9 +27,11 @@ static void config_defaults(pui_display_config_t *cfg)
 /* Fixed panels have a native resolution; desktop windows default to 800x600. */
 static void config_resolve(pui_display_config_t *cfg)
 {
-    int panel = strcmp(cfg->driver, "sh1106") == 0;
-    if (cfg->width <= 0) cfg->width = panel ? 128 : 800;
-    if (cfg->height <= 0) cfg->height = panel ? 64 : 600;
+    int w = 800, h = 600;
+    if (strcmp(cfg->driver, "sh1106") == 0) { w = 128; h = 64; }
+    else if (strcmp(cfg->driver, "ili9341") == 0 || strcmp(cfg->driver, "st7789") == 0) { w = 240; h = 320; }
+    if (cfg->width <= 0) cfg->width = w;
+    if (cfg->height <= 0) cfg->height = h;
 }
 
 /* Panels (ili9341, st7789, sh1106) default to the mono theme (lit text on a
@@ -92,11 +92,6 @@ static void apply_theme(lv_display_t *disp, const pui_display_config_t *cfg)
     }
 }
 
-static int parse_bool(const char *val)
-{
-    return strcmp(val, "true") == 0 || strcmp(val, "1") == 0 || strcmp(val, "yes") == 0;
-}
-
 static int parse_driver_config(const char *input, pui_display_config_t *cfg)
 {
     config_defaults(cfg);
@@ -129,11 +124,6 @@ static int parse_driver_config(const char *input, pui_display_config_t *cfg)
         if      (strcmp(key, "width") == 0)        cfg->width = atoi(val);
         else if (strcmp(key, "height") == 0)       cfg->height = atoi(val);
         else if (strcmp(key, "rotation") == 0 || strcmp(key, "rotate") == 0) cfg->rotation = atoi(val);
-        else if (strcmp(key, "x_offset") == 0)     cfg->x_offset = atoi(val);
-        else if (strcmp(key, "y_offset") == 0)     cfg->y_offset = atoi(val);
-        else if (strcmp(key, "flip_x") == 0)       cfg->flip_x = parse_bool(val);
-        else if (strcmp(key, "flip_y") == 0)       cfg->flip_y = parse_bool(val);
-        else if (strcmp(key, "color_invert") == 0) cfg->color_invert = parse_bool(val);
         else if (strcmp(key, "spi_bus") == 0)      cfg->spi_bus = atoi(val);
         else if (strcmp(key, "spi_device") == 0)   cfg->spi_device = atoi(val);
         else if (strcmp(key, "dc") == 0)           cfg->dc = atoi(val);

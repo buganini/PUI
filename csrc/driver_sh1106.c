@@ -10,8 +10,7 @@
 
    LVGL renders the whole frame in I1; each refresh converts it to the
    controller's pages (8 rows per byte, LSB on top) and sends only the
-   changed column range of each page. Rotation is done in software,
-   flip_x/flip_y and color_invert by the controller. */
+   changed column range of each page. Rotation is done in software. */
 
 #include "pui_lvgl.h"
 #include <lvgl.h>
@@ -181,23 +180,23 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 
 static int controller_init(const pui_display_config_t *cfg)
 {
-    int start = cfg->y_offset == PUI_OFFSET_UNSET ? 0 : cfg->y_offset;
+    (void)cfg;
     uint8_t seq[] = {
         0xAE,                                     /* display off */
         0xD5, 0x80,                               /* clock divide / oscillator */
         0xA8, (uint8_t)(s_height - 1),            /* multiplex ratio */
-        0xD3, (uint8_t)(start & 0x3F),            /* display offset (COM shift) */
+        0xD3, 0x00,                               /* display offset (COM shift) */
         0x40,                                     /* start line 0 */
         0xAD, 0x8B,                               /* DC-DC on */
         0x32,                                     /* pump voltage 8.0 V */
-        (uint8_t)(cfg->flip_x ? 0xA0 : 0xA1),     /* segment remap */
-        (uint8_t)(cfg->flip_y ? 0xC0 : 0xC8),     /* COM scan direction */
+        0xA1,                                     /* segment remap */
+        0xC8,                                     /* COM scan direction */
         0xDA, (uint8_t)(s_height > 32 ? 0x12 : 0x02), /* COM pins */
         0x81, 0x80,                               /* contrast */
         0xD9, 0x22,                               /* pre-charge */
         0xDB, 0x35,                               /* VCOM deselect */
         0xA4,                                     /* show RAM */
-        (uint8_t)(cfg->color_invert ? 0xA7 : 0xA6),
+        0xA6,                                     /* normal (not inverted) */
     };
     if (cmds(seq, sizeof(seq)) < 0) return -1;
     /* Clear the whole RAM, including the columns the panel does not show. */
@@ -280,11 +279,7 @@ static lv_display_t *sh1106_start(const pui_display_config_t *cfg)
         return NULL;
     }
     /* Most panels are 128 columns centred in the 132-column RAM. */
-    s_column = cfg->x_offset == PUI_OFFSET_UNSET ? (SH1106_RAM_WIDTH - s_width) / 2 : cfg->x_offset;
-    if (s_column < 0 || s_column + s_width > SH1106_RAM_WIDTH) {
-        fprintf(stderr, "pui_lvgl: sh1106 x_offset puts the panel outside the 132-column RAM\n");
-        return NULL;
-    }
+    s_column = (SH1106_RAM_WIDTH - s_width) / 2;
 
     if (controller_init(cfg) < 0) {
         fprintf(stderr, "pui_lvgl: sh1106 does not respond\n");

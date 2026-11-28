@@ -15,9 +15,6 @@ typedef struct {
     char driver[32];
     int  width, height;
     int  rotation;
-    int  x_offset, y_offset;
-    int  flip_x, flip_y;
-    int  color_invert;
     int  spi_bus, spi_device;
     int  dc, cs, reset, backlight;
     int  baudrate;             /* 0: the driver's default */
@@ -27,8 +24,6 @@ typedef struct {
     int  font_size;            /* default font size in px; 0: the driver's choice */
 } pui_display_config_t;
 
-/* x_offset/y_offset left out of the driver string; a driver picks its own. */
-#define PUI_OFFSET_UNSET (-32768)
 
 
 /* Parse "driver#key=val#..." and bring up the display.

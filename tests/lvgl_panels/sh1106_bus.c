@@ -1,5 +1,5 @@
 /* SH1106 driver against a fake bus: RAM clearing, page conversion for every
-   rotation, partial updates and 3-wire packing. Built by tests/lvgl_sh1106.py. */
+   rotation, partial updates and 3-wire packing. Built by tests/lvgl_panels.py. */
 #include "driver_sh1106.c"
 #include <assert.h>
 
@@ -24,7 +24,6 @@ static void check(int rotation, int x0, int x1, int y0, int y1)
 {
     pui_display_config_t cfg; memset(&cfg, 0, sizeof(cfg));
     strcpy(cfg.driver, "sh1106"); cfg.width = 128; cfg.height = 64; cfg.rotation = rotation;
-    cfg.x_offset = PUI_OFFSET_UNSET; cfg.y_offset = PUI_OFFSET_UNSET;
     memset(ram, 0xA5, sizeof(ram));
     lv_init();
     s_io.send = fake_send;

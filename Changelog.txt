@@ -5,6 +5,8 @@ Unreleased:
     * Add PUI.lvgl.setDriver(); importing PUI.lvgl no longer loads a native build until a name from it is used; remove Application(driver=) in favour of setDriver() or PUI_LVGL_DRIVER
     * Add PUI/doc/lvgl-reference.md: builds, Raspberry Pi cross-compiling, display driver options and testing
     * Add theme and font_size (or fontSize) LVGL driver keys; ili9341, st7789 and sh1106 default to the mono theme (lit text on black), sh1106 with the 8px Unscii pixel font; top-level layout padding scales with the default font
+    * LVGL ili9341 and st7789 default to 240x320 instead of 800x600; add driver string examples to the LVGL reference
+    * Fix the LVGL ILI9341/ST7789 driver: render RGB565 in the panel's byte order, rotate through MADCTL, split transfers into 4096-byte chunks (spidev.bufsiz no longer needed); drop the x_offset, y_offset, flip_x, flip_y and color_invert driver keys
     * Build LVGL as position-independent code so it links into the extension on Linux; PUI.lvgl only picks builds this Python can load
 
 1.11:

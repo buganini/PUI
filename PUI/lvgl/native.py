@@ -51,8 +51,8 @@ def load():
     if not candidates:
         raise ImportError(
             "No PUI.lvgl native extension for the requested driver "
-            f"(found: {', '.join(sorted(builds)) or 'none'}). "
-            "Build one with: make build_lvgl_sdl2 / make build_lvgl_x11")
+            f"(found in {os.path.dirname(os.path.abspath(__file__))}: {', '.join(sorted(builds)) or 'none'}). "
+            "Build one with: make build_lvgl_sdl2 / make build_lvgl_x11 / make build_lvgl_spi")
     name = candidates[0]
     module = importlib.import_module('.' + name, __package__)
     tokens, supported = _drivers(name)

@@ -105,7 +105,9 @@ PUI_LVGL_DRIVER='sdl2#width=800#height=480' python app.py
 has not been compiled or tested on hardware and is not usable yet. On the Pi, add
 `spidev.bufsiz=65536` to the kernel command line (`/boot/firmware/cmdline.txt`, or
 `/boot/cmdline.txt` on older releases) so one SPI transfer can carry a whole
-drawing chunk; the default limit is 4096 bytes.
+drawing chunk; the default limit is 4096 bytes. GPIO pins (`dc`, `reset`,
+`backlight`) are BCM numbers; the Pi's sysfs gpiochip base (512 or more since
+kernel 6.6) is added automatically.
 
 The same build has an `sh1106` driver for SH1106 monochrome OLEDs (128x64 by
 default), also untested on hardware. `bus=spi4` uses a D/C pin (`dc=`), `bus=spi3`

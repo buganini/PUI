@@ -1,5 +1,6 @@
 Unreleased:
     * Add LVGL sh1106 driver for SH1106 monochrome OLEDs over 4-wire SPI, 3-wire SPI or I2C (untested on hardware); fixed LVGL panels keep their own resolution instead of the first Window size
+    * LVGL SPI drivers take GPIO pins as BCM numbers and add the Raspberry Pi gpiochip base (512 or more since kernel 6.6)
 
 1.11:
     * Fix PySide6 Divider collapsing to no thickness in crowded boxes and scrolled content; the line keeps a fixed size across the box

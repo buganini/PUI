@@ -34,6 +34,61 @@ static void config_resolve(pui_display_config_t *cfg)
     if (cfg->height <= 0) cfg->height = panel ? 64 : 600;
 }
 
+/* Monochrome panels default to the mono theme (lit text on a dark
+   background) and a pixel font; anti-aliased fonts break up at 1 bit. */
+static void config_resolve_theme(pui_display_config_t *cfg)
+{
+    int mono = strcmp(cfg->driver, "sh1106") == 0;
+    if (!cfg->theme[0]) snprintf(cfg->theme, sizeof(cfg->theme), "%s", mono ? "mono" : "default");
+    if (cfg->font_size <= 0 && mono) cfg->font_size = 8;
+}
+
+/* Closest bundled font to a pixel size: the Unscii pixel fonts (8, 16) for
+   the mono theme, Montserrat (8-48) otherwise. */
+static const lv_font_t *font_for_size(int size, int mono)
+{
+    if (mono) return size >= 12 ? &lv_font_unscii_16 : &lv_font_unscii_8;
+    static const lv_font_t *const montserrat[] = {
+        &lv_font_montserrat_8, &lv_font_montserrat_10, &lv_font_montserrat_12,
+        &lv_font_montserrat_14, &lv_font_montserrat_16, &lv_font_montserrat_18,
+        &lv_font_montserrat_20, &lv_font_montserrat_22, &lv_font_montserrat_24,
+        &lv_font_montserrat_26, &lv_font_montserrat_28, &lv_font_montserrat_30,
+        &lv_font_montserrat_32, &lv_font_montserrat_34, &lv_font_montserrat_36,
+        &lv_font_montserrat_38, &lv_font_montserrat_40, &lv_font_montserrat_42,
+        &lv_font_montserrat_44, &lv_font_montserrat_46, &lv_font_montserrat_48,
+    };
+    int index = (size - 7) / 2;  /* 8 -> 0, 9-10 -> 1, ... */
+    if (index < 0) index = 0;
+    if (index > 20) index = 20;
+    return montserrat[index];
+}
+
+static void set_theme(lv_display_t *disp, lv_theme_t *theme)
+{
+    lv_display_set_theme(disp, theme);
+    /* The display's screen and layers already exist; restyle them too. */
+    lv_obj_t *objs[] = {lv_display_get_screen_active(disp), lv_display_get_layer_bottom(disp),
+                        lv_display_get_layer_top(disp), lv_display_get_layer_sys(disp)};
+    for (size_t i = 0; i < sizeof(objs) / sizeof(objs[0]); ++i)
+        if (objs[i]) lv_theme_apply(objs[i]);
+}
+
+static void apply_theme(lv_display_t *disp, const pui_display_config_t *cfg)
+{
+    int mono = strcmp(cfg->theme, "mono") == 0;
+    const lv_font_t *font = cfg->font_size > 0 ? font_for_size(cfg->font_size, mono) : LV_FONT_DEFAULT;
+    if (mono) {
+        set_theme(disp, lv_theme_mono_init(disp, true, font));
+    } else {
+        if (strcmp(cfg->theme, "default") != 0)
+            fprintf(stderr, "pui_lvgl: unknown theme '%s' (default or mono)\n", cfg->theme);
+        if (font != LV_FONT_DEFAULT)
+            set_theme(disp, lv_theme_default_init(disp, lv_palette_main(LV_PALETTE_BLUE),
+                                                             lv_palette_main(LV_PALETTE_RED),
+                                                             LV_THEME_DEFAULT_DARK, font));
+    }
+}
+
 static int parse_bool(const char *val)
 {
     return strcmp(val, "true") == 0 || strcmp(val, "1") == 0 || strcmp(val, "yes") == 0;
@@ -45,6 +100,7 @@ static int parse_driver_config(const char *input, pui_display_config_t *cfg)
     if (!input || !*input) {
         strcpy(cfg->driver, "sdl2");
         config_resolve(cfg);
+        config_resolve_theme(cfg);
         return 0;
     }
     /* Work on a copy so we can tokenize. */
@@ -85,9 +141,12 @@ static int parse_driver_config(const char *input, pui_display_config_t *cfg)
         else if (strcmp(key, "bus") == 0)          snprintf(cfg->bus, sizeof(cfg->bus), "%s", val);
         else if (strcmp(key, "i2c_bus") == 0)      cfg->i2c_bus = atoi(val);
         else if (strcmp(key, "address") == 0)      cfg->address = (int)strtol(val, NULL, 0);
+        else if (strcmp(key, "theme") == 0)        snprintf(cfg->theme, sizeof(cfg->theme), "%s", val);
+        else if (strcmp(key, "font_size") == 0 || strcmp(key, "fontSize") == 0) cfg->font_size = atoi(val);
     }
     free(buf);
     config_resolve(cfg);
+    config_resolve_theme(cfg);
     return 0;
 }
 
@@ -240,6 +299,7 @@ int pui_lvgl_init(const char *driver_config, const char *title)
         return -1;
     }
     s_display = disp;
+    apply_theme(disp, &s_config);
     lv_display_add_event_cb(disp, display_deleted, LV_EVENT_DELETE, NULL);
     s_running = 1;
     return 0;

@@ -4,6 +4,7 @@ Unreleased:
     * Add make build_lvgl_spi_pi_zero_w and build_lvgl_spi_pi_zero_2w: cross-compile the LVGL spi build with clang and a Raspberry Pi OS sysroot for the Python of the release Raspberry Pi Imager offers
     * Add PUI.lvgl.setDriver(); importing PUI.lvgl no longer loads a native build until a name from it is used; remove Application(driver=) in favour of setDriver() or PUI_LVGL_DRIVER
     * Add PUI/doc/lvgl-reference.md: builds, Raspberry Pi cross-compiling, display driver options and testing
+    * Add theme and font_size (or fontSize) LVGL driver keys; sh1106 defaults to the mono theme (lit text on black) with the 8px Unscii pixel font; top-level layout padding scales with the default font
     * Build LVGL as position-independent code so it links into the extension on Linux; PUI.lvgl only picks builds this Python can load
 
 1.11:

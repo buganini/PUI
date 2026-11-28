@@ -23,6 +23,8 @@ typedef struct {
     int  baudrate;             /* 0: the driver's default */
     char bus[8];               /* sh1106: spi4, spi3 or i2c */
     int  i2c_bus, address;     /* sh1106 over I2C: /dev/i2c-N and 7-bit address */
+    char theme[16];            /* "default" or "mono"; empty: the driver's choice */
+    int  font_size;            /* default font size in px; 0: the driver's choice */
 } pui_display_config_t;
 
 /* x_offset/y_offset left out of the driver string; a driver picks its own. */

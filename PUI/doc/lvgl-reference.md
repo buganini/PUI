@@ -99,7 +99,16 @@ PUI_LVGL_DRIVER='sdl2#width=800#height=480' python app.py
 
 ## Drivers
 
-Unknown keys are ignored. Boolean values accept `1`, `true` or `yes`.
+Unknown keys are ignored. Boolean values accept `1`, `true` or `yes`. Every
+driver accepts:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `theme` | `mono` on sh1106, else `default` | `default`: LVGL's default theme; `mono`: black and white, lit text on a dark background |
+| `font_size` (or `fontSize`) | 8 on sh1106, else Montserrat 14 | Default text size in pixels: the closest Unscii pixel font (8 or 16) with the `mono` theme, else the closest Montserrat (8–48) |
+
+The outer padding of top-level layouts, 11 px with Montserrat 14, scales with the
+default font, so a 128x64 panel with the 8 px font keeps more room for content.
 
 ### sdl2, x11
 
@@ -133,7 +142,10 @@ SPI transfer can carry a drawing chunk; the default limit is 4096 bytes.
 ### sh1106
 
 SH1106 monochrome OLEDs. **Not tested on hardware.** LVGL renders in 1-bit colour,
-so pixels brighter than mid-grey are lit; only changed columns are sent.
+so pixels brighter than mid-grey are lit; only changed columns are sent. The `mono`
+theme and 8 px Unscii font are the defaults: anti-aliased Montserrat text breaks
+up at 1 bit. With the 8 px font a 128x64 panel fits about 14 characters per row
+and, depending on layout gaps, 4 to 6 rows.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -166,7 +178,9 @@ reset on GPIO 25: `sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=
 ## Text and fonts
 
 Text uses LVGL's bundled Montserrat bitmap fonts, with fallbacks for a few symbols
-(× · – →); bold exists only at 14 and 28 px. There is no input method (IME), so
+(× · – →); bold exists only at 14 and 28 px. The Unscii 8 and 16 px pixel fonts
+serve the `mono` theme; `font_size` in the driver string picks the default size,
+and a widget's `fontSize` style picks a Montserrat size. There is no input method (IME), so
 text needing composition, such as Chinese or Japanese, cannot be typed.
 
 ## Testing

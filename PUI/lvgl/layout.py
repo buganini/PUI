@@ -14,7 +14,12 @@ class LBaseLayout(LBaseWidget):
 
     def _outer_padding(self):
         parent = self.non_virtual_parent
-        return 0 if isinstance(parent, LBaseLayout) else 11
+        if isinstance(parent, LBaseLayout):
+            return 0
+        # 11px with the default Montserrat 14, scaled with the display's
+        # default font (smaller on a 128x64 panel with an 8px font).
+        font = lib.lv_obj_get_style_text_font(lib.lv_screen_active(), 0)
+        return round(11 * font.line_height / lib.lv_font_montserrat_14.line_height)
 
     def configure(self, prev):
         obj = self.ui

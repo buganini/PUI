@@ -4,6 +4,9 @@
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB
 #define LV_USE_LOG 0
 #define LV_DEF_REFR_PERIOD 16
+/* Pixel fonts: crisp on 1-bit displays (the sh1106 default). */
+#define LV_FONT_UNSCII_8  1
+#define LV_FONT_UNSCII_16 1
 #define LV_FONT_MONTSERRAT_8  1
 #define LV_FONT_MONTSERRAT_10 1
 #define LV_FONT_MONTSERRAT_12 1

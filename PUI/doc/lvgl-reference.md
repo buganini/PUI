@@ -104,7 +104,7 @@ driver accepts:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `theme` | `mono` on sh1106, else `default` | `default`: LVGL's default theme; `mono`: black and white, lit text on a dark background |
+| `theme` | `mono` on ili9341, st7789 and sh1106; `default` on sdl2, x11 and headless | `default`: LVGL's default theme; `mono`: black and white, lit text on a dark background |
 | `font_size` (or `fontSize`) | 8 on sh1106, else Montserrat 14 | Default text size in pixels: the closest Unscii pixel font (8 or 16) with the `mono` theme, else the closest Montserrat (8–48) |
 
 The outer padding of top-level layouts, 11 px with Montserrat 14, scales with the

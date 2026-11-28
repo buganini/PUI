@@ -34,13 +34,16 @@ static void config_resolve(pui_display_config_t *cfg)
     if (cfg->height <= 0) cfg->height = panel ? 64 : 600;
 }
 
-/* Monochrome panels default to the mono theme (lit text on a dark
-   background) and a pixel font; anti-aliased fonts break up at 1 bit. */
+/* Panels (ili9341, st7789, sh1106) default to the mono theme (lit text on a
+   dark background); desktop windows and headless keep LVGL's default theme.
+   The monochrome sh1106 also defaults to a pixel font; anti-aliased fonts
+   break up at 1 bit. */
 static void config_resolve_theme(pui_display_config_t *cfg)
 {
-    int mono = strcmp(cfg->driver, "sh1106") == 0;
-    if (!cfg->theme[0]) snprintf(cfg->theme, sizeof(cfg->theme), "%s", mono ? "mono" : "default");
-    if (cfg->font_size <= 0 && mono) cfg->font_size = 8;
+    int desktop = strcmp(cfg->driver, "sdl2") == 0 || strcmp(cfg->driver, "x11") == 0
+               || strcmp(cfg->driver, "headless") == 0;
+    if (!cfg->theme[0]) snprintf(cfg->theme, sizeof(cfg->theme), "%s", desktop ? "default" : "mono");
+    if (cfg->font_size <= 0 && strcmp(cfg->driver, "sh1106") == 0) cfg->font_size = 8;
 }
 
 /* Closest bundled font to a pixel size: the Unscii pixel fonts (8, 16) for

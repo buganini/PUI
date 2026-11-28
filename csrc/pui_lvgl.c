@@ -69,11 +69,11 @@ static const lv_font_t *font_for_size(int size, int mono)
 static void set_theme(lv_display_t *disp, lv_theme_t *theme)
 {
     lv_display_set_theme(disp, theme);
-    /* The display's screen and layers already exist; restyle them too. */
-    lv_obj_t *objs[] = {lv_display_get_screen_active(disp), lv_display_get_layer_bottom(disp),
-                        lv_display_get_layer_top(disp), lv_display_get_layer_sys(disp)};
-    for (size_t i = 0; i < sizeof(objs) / sizeof(objs[0]); ++i)
-        if (objs[i]) lv_theme_apply(objs[i]);
+    /* The screen already exists; restyle it. Not the layers: a theme styles
+       parentless objects as opaque screens, and the top layer would then
+       cover everything. */
+    lv_obj_t *screen = lv_display_get_screen_active(disp);
+    if (screen) lv_theme_apply(screen);
 }
 
 static void apply_theme(lv_display_t *disp, const pui_display_config_t *cfg)

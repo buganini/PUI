@@ -61,5 +61,36 @@ class FakeBus(unittest.TestCase):
         self.run_fake('lcd_bus.c')
 
 
+THEME_CHECK = """
+import PUI.lvgl
+PUI.lvgl.setDriver('headless#width=128#height=64#theme=mono#font_size=8')
+from PUI.lvgl import *
+from PUI.lvgl.base import lib
+from PUI.lvgl.testing import settle, snapshot_rgb
+class App(Application):
+    def content(self):
+        with Window():
+            Label('x')
+app = App(); app.redraw(); settle(app)
+w, h, rows = snapshot_rgb()
+print(lib.lv_obj_get_style_bg_opa(lib.lv_layer_top(), 0),
+      lib.lv_obj_get_style_bg_opa(lib.lv_screen_active(), 0),
+      max(rows[h - 1][-3:]))  # bottom-right pixel, away from the text
+"""
+
+
+class Theme(unittest.TestCase):
+    def test_mono_theme_leaves_top_layer_transparent(self):
+        """A theme set after the display exists restyles the screen only; an
+        opaque top layer would hide everything on the panel."""
+        run = subprocess.run([sys.executable, '-c', THEME_CHECK], capture_output=True, text=True,
+                             cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT)), timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr[-4000:])
+        top_opa, screen_opa, corner = map(int, run.stdout.split())
+        self.assertEqual(top_opa, 0)
+        self.assertEqual(screen_opa, 255)
+        self.assertEqual(corner, 0)  # mono: dark background
+
+
 if __name__ == '__main__':
     unittest.main()

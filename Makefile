@@ -37,7 +37,7 @@ wx:
 	python3 -m PUI.cookbook wx
 
 # build_lvgl_% stays non-phony: make skips pattern rules for phony targets.
-.PHONY: lvgl-checkout lvgl_sdl2 lvgl_x11 lvgl_test
+.PHONY: lvgl-checkout lvgl_sdl2 lvgl_x11 lvgl_test build_lvgl_spi_pi_zero_w build_lvgl_spi_pi_zero_2w
 lvgl-checkout:
 	@if [ ! -f "$(LVGL_PATH)/lvgl.h" ]; then \
 		git clone --depth 1 --branch v9.6.0 https://github.com/lvgl/lvgl.git "$(LVGL_PATH)"; \
@@ -54,6 +54,12 @@ build_lvgl_%: lvgl-checkout
 		-DPUI_DRV_SPI=$(if $(filter spi,$*),ON,OFF)
 	$(CMAKE) --build build-lvgl-$* -j $(JOBS)
 	LVGL_PATH=$(LVGL_PATH) PUI_DRV=$* PUI_LVGL_BUILD_DIR=$(CURDIR)/build-lvgl-$* $(LVGL_PYTHON) PUI/lvgl/build_lvgl_cffi.py
+
+# Cross-compiled spi build for a Raspberry Pi with clang and a Raspberry Pi OS
+# sysroot, matching the Python of the release Raspberry Pi Imager offers
+# (PI_OS_SUITE overrides it). See csrc/pi_cross.py.
+build_lvgl_spi_pi_zero_w build_lvgl_spi_pi_zero_2w: lvgl-checkout
+	CMAKE=$(CMAKE) LVGL_PATH=$(LVGL_PATH) $(LVGL_PYTHON) csrc/pi_cross.py $(patsubst build_lvgl_spi_%,%,$@)
 
 lvgl_sdl2: build_lvgl_sdl2
 	PUI_LVGL_DRIVER=sdl2 $(LVGL_PYTHON) -m PUI.cookbook lvgl

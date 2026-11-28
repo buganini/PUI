@@ -550,12 +550,37 @@ ffi.set_source(
     extra_compile_args=extra_compile_args,
 )
 
+def cross_compile(tmpdir):
+    """Build for another platform (csrc/pi_cross.py): setuptools would use this
+    interpreter's compiler flags and extension suffix, so compile directly."""
+    import json
+    cc = json.loads(os.environ["PUI_LVGL_CROSS_CC"])
+    os.makedirs(tmpdir, exist_ok=True)
+    module_c = os.path.join(tmpdir, module_name + ".c")
+    ffi.emit_c_code(module_c)
+    target = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          module_name.rsplit(".", 1)[1] + os.environ["PUI_LVGL_CROSS_EXT_SUFFIX"])
+    includes = include_dirs + os.environ["PUI_LVGL_CROSS_INCLUDES"].split(os.pathsep)
+    command = [*cc, "-shared", "-fPIC", "-O2", "-DNDEBUG",
+               *(f"-D{name}={value}" for name, value in define_macros),
+               *(f"-I{d}" for d in includes), *extra_compile_args,
+               module_c, *sources,
+               *(f"-L{d}" for d in library_dirs), *(f"-l{lib}" for lib in libraries), "-lm",
+               *extra_link_args, "-o", target]
+    print(" ".join(command))
+    subprocess.check_call(command)
+    return target
+
+
 if __name__ == "__main__":
     # Intermediate C/object files stay in the build dir; the extension module
     # itself is written next to this script.
     tmpdir = os.path.join(build_dir, "cffi")
-    built = ffi.compile(tmpdir=tmpdir, verbose=True)
-    import shutil
-    target = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(built))
-    shutil.copy2(built, target)
-    print("built", target)
+    if os.environ.get("PUI_LVGL_CROSS_CC"):
+        print("built", cross_compile(tmpdir))
+    else:
+        built = ffi.compile(tmpdir=tmpdir, verbose=True)
+        import shutil
+        target = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(built))
+        shutil.copy2(built, target)
+        print("built", target)

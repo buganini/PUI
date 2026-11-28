@@ -38,7 +38,7 @@ python -m PUI.examples.generic_timelineview textual
 | Example | What to try | Backend choices |
 | --- | --- | --- |
 | [hello_world.py](hello_world.py) | Open a window containing a Label; the smallest Application example. | PySide6 only |
-| [lvgl_sh1106.py](lvgl_sh1106.py) | Show the PUI version, backend and driver on an SH1106 OLED (wired as the Waveshare 1.3inch OLED HAT over 4-wire SPI by default; override with `PUI_LVGL_DRIVER`). | LVGL `make build_lvgl_spi` build only |
+| [lvgl_sh1106.py](lvgl_sh1106.py) | Show the PUI version, backend and driver on an SH1106 OLED (wired as the Waveshare 1.3inch OLED HAT over 4-wire SPI by default; edit its `PUI.lvgl.setDriver()` call). | LVGL `make build_lvgl_spi` build only |
 | [generic_minimal.py](generic_minimal.py) | Change a counter with +/− and watch the number of declared Labels change. | PySide6, wx, tkinter, flet, textual |
 | [generic_textfield.py](generic_textfield.py) | Edit a bound TextField or use +/− to update the same State value and Label. | PySide6, wx, tkinter, flet, textual |
 | [generic_list.py](generic_list.py) | Push/pop entries and rotate their order in a scrollable list; item IDs keep identity across reordering. | PySide6, wx, tkinter, flet, textual |

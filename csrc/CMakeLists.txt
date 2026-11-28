@@ -22,6 +22,9 @@ option(PUI_DRV_SDL2 "Enable SDL2 display driver" OFF)
 option(PUI_DRV_X11 "Enable X11 display driver" OFF)
 option(PUI_DRV_SPI "Enable SPI display driver" OFF)
 
+# liblvgl.a is linked into a Python extension (a shared object).
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 add_subdirectory("${PUI_LVGL_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/lvgl")
 
 target_compile_definitions(lvgl PUBLIC

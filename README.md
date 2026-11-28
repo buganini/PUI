@@ -17,7 +17,7 @@ PUI doesn't do UI itself, it turns imperative UI libraries into reactive/declara
   * Tkinter
   * Flet
   * Textual
-  * [LVGL](#lvgl) (SDL2/X11 desktops; SPI LCD panels are WIP)
+  * [LVGL](#lvgl) (SDL2/X11 desktops; SPI/I2C displays on a Raspberry Pi, untested on hardware)
   * [Pyodide (client-side Python)](https://buganini.github.io/PUI/cookbook/cookbook.html)
   * Web (server-side Python)
     * [Run alongside a desktop backend with shared state](PUI/examples/dual_backend.py)
@@ -83,40 +83,27 @@ support. wxPython can also require platform-native GTK/build dependencies.
 
 ### LVGL
 
-The LVGL backend drives [LVGL](https://lvgl.io) 9.6 through cffi on desktops
-(SDL2 or X11). It is not a pip extra; build its native extension from this checkout. CMake, a C
-compiler, `cffi` and the SDL2 or X11 development files are required:
+The LVGL backend drives [LVGL](https://lvgl.io) 9.6 through cffi in SDL2 or X11
+desktop windows and on small SPI/I2C displays of a Raspberry Pi (ILI9341/ST7789 LCDs
+and SH1106 OLEDs; not yet tested on hardware). It is not a pip extra; build its
+native extension from this checkout with CMake, a C compiler and `cffi`:
 
 ```shell
-make build_lvgl_sdl2   # or build_lvgl_x11
+make build_lvgl_sdl2              # or build_lvgl_x11; build_lvgl_spi on a Pi
+make build_lvgl_spi_pi_zero_w     # cross-compile for a Pi (or build_lvgl_spi_pi_zero_2w)
 ```
 
-This fetches LVGL 9.6.0 and builds `PUI/lvgl/liblvgl_<driver>`; builds for several
-drivers can coexist. Select the display with `Application(driver=...)` or the
-`PUI_LVGL_DRIVER` environment variable, set before importing `PUI.lvgl`:
+Choose the display with `PUI.lvgl.setDriver()` before using the backend, or with
+`PUI_LVGL_DRIVER`:
 
-```shell
-PUI_LVGL_DRIVER=x11 python -m PUI.cookbook lvgl
-PUI_LVGL_DRIVER='sdl2#width=800#height=480' python app.py
+```python
+import PUI.lvgl
+PUI.lvgl.setDriver("sdl2#width=800#height=480")
+from PUI.lvgl import *
 ```
 
-**WIP:** an ILI9341/ST7789 SPI LCD driver for small displays on a Raspberry Pi
-(`make build_lvgl_spi`, drivers `ili9341` and `st7789`) is a work in progress. It
-has not been compiled or tested on hardware and is not usable yet. On the Pi, add
-`spidev.bufsiz=65536` to the kernel command line (`/boot/firmware/cmdline.txt`, or
-`/boot/cmdline.txt` on older releases) so one SPI transfer can carry a whole
-drawing chunk; the default limit is 4096 bytes. GPIO pins (`dc`, `reset`,
-`backlight`) are BCM numbers; the Pi's sysfs gpiochip base (512 or more since
-kernel 6.6) is added automatically.
-
-The same build has an `sh1106` driver for SH1106 monochrome OLEDs (128x64 by
-default), also untested on hardware. `bus=spi4` uses a D/C pin (`dc=`), `bus=spi3`
-sends 9-bit words without one, and `bus=i2c` uses `/dev/i2c-<i2c_bus>` at
-`address` (defaults 1 and 0x3C); without `bus=`, `dc=` selects spi4 and otherwise
-spi3. For example `sh1106#bus=i2c#rotation=180` or `sh1106#dc=25#reset=24`.
-
-Text uses LVGL's bundled Montserrat fonts. See the
-[backend notes](PUI/doc/Reference.html#backend-installation) and
+See the [LVGL reference](PUI/doc/lvgl-reference.md) for build requirements, drivers
+and their options, Raspberry Pi setup and testing, and
 [remaining work](notes/lvgl-progress.md).
 
 For the framework alone, install `QPUIQ`. Optional development tools:

@@ -1,5 +1,4 @@
 from __future__ import annotations
-import os
 import time
 from functools import wraps as _wraps
 from .. import _typing as _t
@@ -10,19 +9,17 @@ from ..decorator import _warn_deprecated_decorator
 
 
 class Application(LPUIView):
-    def __init__(self, *args: _t.Any, title: str = '', icon: _t.Any = None, driver: str | None = None) -> None:
+    def __init__(self, *args: _t.Any, title: str = '', icon: _t.Any = None) -> None:
         super().__init__(*args)
         self.title = title
         self.icon = icon  # accepted for portability; window icons are not implemented
         from . import native
-        if driver is None:
-            driver = os.environ.get("PUI_LVGL_DRIVER") or native.default_driver
-        name = driver.split('#', 1)[0].strip().lower()
-        if name not in native.supported_drivers:
+        driver = native.driver()
+        name = native._name(driver)
+        if name not in native.supported_drivers:  # PUI_LVGL_LIB forced another build
             raise RuntimeError(
                 f"LVGL driver '{name}' is not in the loaded build {native.build} "
-                f"(supports: {', '.join(sorted(native.supported_drivers))}); "
-                f"set PUI_LVGL_DRIVER before importing PUI.lvgl or build liblvgl_{name}")
+                f"(supports: {', '.join(sorted(native.supported_drivers))})")
         self._driver = driver
         self._quitting = False
 

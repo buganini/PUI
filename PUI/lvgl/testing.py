@@ -1,6 +1,7 @@
 """Headless helpers: render an Application without a window and save PNGs.
 
-Use driver="headless#width=W#height=H" for the Application.
+Select the driver "headless#width=W#height=H" with PUI.lvgl.setDriver() or
+PUI_LVGL_DRIVER before using the backend.
 """
 from __future__ import annotations
 import struct

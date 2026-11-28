@@ -151,7 +151,9 @@ Colours come from the theme (`mono` by default).
 
 ### sh1106
 
-SH1106 monochrome OLEDs. **Not tested on hardware.** LVGL renders in 1-bit colour,
+SH1106 monochrome OLEDs. Tested on a Raspberry Pi Zero 2 W with the Waveshare
+1.3inch OLED HAT over 4-wire SPI; 3-wire SPI and I2C are not tested on hardware.
+LVGL renders in 1-bit colour,
 so pixels brighter than mid-grey are lit; only changed columns are sent. The `mono`
 theme and 8 px Unscii font are the defaults: anti-aliased Montserrat text breaks
 up at 1 bit. With the 8 px font a 128x64 panel fits about 14 characters per row

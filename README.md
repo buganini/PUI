@@ -17,7 +17,7 @@ PUI doesn't do UI itself, it turns imperative UI libraries into reactive/declara
   * Tkinter
   * Flet
   * Textual
-  * [LVGL](#lvgl) (SDL2/X11 desktops; SPI/I2C displays on a Raspberry Pi, untested on hardware)
+  * [LVGL](#lvgl) (SDL2/X11 desktops; SPI/I2C displays on a Raspberry Pi)
   * [Pyodide (client-side Python)](https://buganini.github.io/PUI/cookbook/cookbook.html)
   * Web (server-side Python)
     * [Run alongside a desktop backend with shared state](PUI/examples/dual_backend.py)
@@ -84,8 +84,9 @@ support. wxPython can also require platform-native GTK/build dependencies.
 ### LVGL
 
 The LVGL backend drives [LVGL](https://lvgl.io) 9.6 through cffi in SDL2 or X11
-desktop windows and on small SPI/I2C displays of a Raspberry Pi (ILI9341/ST7789 LCDs
-and SH1106 OLEDs; not yet tested on hardware). It is not a pip extra; build its
+desktop windows and on small SPI/I2C displays of a Raspberry Pi: SH1106 OLEDs
+(tested on a Zero 2 W over 4-wire SPI) and ILI9341/ST7789 LCDs (not yet tested on
+hardware). It is not a pip extra; build its
 native extension from this checkout with CMake, a C compiler and `cffi`:
 
 ```shell

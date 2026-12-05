@@ -206,6 +206,11 @@ class PySide6Regression(unittest.TestCase):
         native.editingFinished.emit()
         self.assertEqual(model.value, 'typed')
         self.assertEqual(events, [('input', 'typed'), ('change', 'typed')])
+        # Back to the value of the last sync before any sync saw 'typed' (a
+        # change handler clearing the field): the editor must follow.
+        model.value = ''
+        root.sync()
+        self.assertEqual((native.text(), edit.value), ('', ''))
 
     def test_application_title_and_explicit_window_titles(self):
         class Example(Application):

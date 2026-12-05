@@ -446,6 +446,30 @@ class TextualRegression(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(events[-1], ('input', 'y'))
         self.assertNotIn('<ERROR', output.getvalue(), output.getvalue())
 
+    async def test_textfield_follows_model_reset_by_change_handler(self):
+        # The change handler sets the model back to its value at the last
+        # update before any update saw the edit: the editor must follow.
+        model = DummyBinding('')
+
+        def clear(e):
+            model.value = ''
+
+        class Example(Application):
+            def content(self):
+                with Window():
+                    TextField(model).change(clear)
+
+        root = Example()
+        async with root.ui.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            native = root.children[0].children[0].ui
+            await pilot.click(native)
+            await pilot.press('x', 'enter')
+            await pilot.pause()
+            root.redraw()
+            await pilot.pause()
+            self.assertEqual((native.value, model.value), ('', ''))
+
     async def test_disabled_button_retains_widget_and_blocks_activation(self):
         clicks = []
 

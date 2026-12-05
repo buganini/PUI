@@ -27,7 +27,9 @@ class TextField(QtBaseWidget):
             self.curr_value = prev.curr_value
             self.ui.node = self
             self.ui.textChanged.disconnect()
-            if not self.editing and self.curr_value.set(model_value):
+            # curr_value is the model at the last update; the text can differ
+            # from it after an edit (the model set back to that value since).
+            if not self.editing and (self.curr_value.set(model_value) or self.ui.text() != model_value):
                 self.ui.setText(model_value)
             self.ui.editingFinished.disconnect()
         else:

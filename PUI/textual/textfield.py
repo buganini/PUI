@@ -27,7 +27,9 @@ class TextField(TBase):
             self.editing = prev.editing
             self.ui = prev.ui
             self.curr_value = prev.curr_value
-            if not self.editing and self.curr_value.set(model_value):
+            # curr_value is the model at the last update; the text can differ
+            # from it after an edit (the model set back to that value since).
+            if not self.editing and (self.curr_value.set(model_value) or self.ui.value != model_value):
                 with self.ui.prevent(widgets.Input.Changed):
                     self.ui.value = model_value
         else:

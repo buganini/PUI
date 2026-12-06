@@ -10,7 +10,13 @@
 /* Bold Montserrat faces and Tom Thumb, compiled in by csrc/fonts.cmake. */
 LV_FONT_DECLARE(cppui_font_montserrat_bold_14)
 LV_FONT_DECLARE(cppui_font_montserrat_bold_28)
+#if !defined(PUI_FONT_TOM_THUMB) || PUI_FONT_TOM_THUMB
 LV_FONT_DECLARE(pui_font_tom_thumb)
+#else
+/* Turned off in lv_conf.h: the name (also used through cffi) stands for the
+   default font, and font=tom_thumb warns. */
+#define pui_font_tom_thumb (*LV_FONT_DEFAULT)
+#endif
 
 typedef struct {
     char driver[32];
@@ -23,7 +29,8 @@ typedef struct {
     int  i2c_bus, address;     /* sh1106 over I2C: /dev/i2c-N and 7-bit address */
     char theme[16];            /* "default" or "mono"; empty: the driver's choice */
     int  font_size;            /* default font size in px; 0: the driver's choice */
-    char font[16];             /* "unscii", "montserrat" or "tom_thumb"; empty: by theme */
+    char font[256];            /* "unscii", "montserrat", "tom_thumb" or a binary font file
+                                  (a path with "/" or ending in .bin); empty: by theme */
 } pui_display_config_t;
 
 
@@ -33,6 +40,10 @@ typedef struct {
    title names the desktop window (SDL2/X11). Returns 0 on success, -1 on error. */
 int  pui_lvgl_init(const char *driver_config, const char *title);
 void pui_lvgl_deinit(void);
+
+/* The default text font: the theme's, as picked by the font and font_size
+   keys (a font file loaded with font=<path> included). */
+const lv_font_t *pui_lvgl_font(void);
 
 /* Run one LVGL timer tick; returns ms until next call is useful. */
 uint32_t pui_lvgl_timer_handler(void);

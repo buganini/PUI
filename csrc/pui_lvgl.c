@@ -76,6 +76,31 @@ static void set_theme(lv_display_t *disp, lv_theme_t *theme)
     if (screen) lv_theme_apply(screen);
 }
 
+static const lv_font_t *s_font = NULL;  /* the theme's text font */
+static lv_font_t *s_loaded_font = NULL; /* from font=<path>, freed by deinit */
+
+static int is_font_path(const char *font)
+{
+    size_t n = strlen(font);
+    return strchr(font, '/') || (n > 4 && strcmp(font + n - 4, ".bin") == 0);
+}
+
+/* A binary font file (LVGL's format, e.g. from csrc/fonts/bdf_to_lvgl.py or
+   lv_font_conv --format bin), read through the stdio driver ('A:'). */
+static lv_font_t *load_font_file(const char *path)
+{
+    char fs_path[sizeof(((pui_display_config_t *)0)->font) + 2];
+    snprintf(fs_path, sizeof(fs_path), "%c:%s", LV_FS_STDIO_LETTER, path);
+    lv_font_t *font = lv_binfont_create(fs_path);
+    if (!font) fprintf(stderr, "pui_lvgl: cannot load font file '%s'\n", path);
+    return font;
+}
+
+const lv_font_t *pui_lvgl_font(void)
+{
+    return s_font ? s_font : LV_FONT_DEFAULT;
+}
+
 static void apply_theme(lv_display_t *disp, const pui_display_config_t *cfg)
 {
     int mono = strcmp(cfg->theme, "mono") == 0;
@@ -84,13 +109,22 @@ static void apply_theme(lv_display_t *disp, const pui_display_config_t *cfg)
     int tom_thumb = 0;
     if (strcmp(cfg->font, "unscii") == 0) unscii = 1;
     else if (strcmp(cfg->font, "montserrat") == 0) unscii = 0;
-    else if (strcmp(cfg->font, "tom_thumb") == 0) tom_thumb = 1;
+    else if (strcmp(cfg->font, "tom_thumb") == 0) {
+        tom_thumb = 1;
+#if defined(PUI_FONT_TOM_THUMB) && !PUI_FONT_TOM_THUMB
+        fprintf(stderr, "pui_lvgl: font 'tom_thumb' is not compiled in (PUI_FONT_TOM_THUMB in lv_conf.h)\n");
+#endif
+    }
+    else if (is_font_path(cfg->font))
+        s_loaded_font = load_font_file(cfg->font);
     else if (cfg->font[0])
-        fprintf(stderr, "pui_lvgl: unknown font '%s' (unscii, montserrat or tom_thumb)\n", cfg->font);
-    /* Tom Thumb has one size: 6 px lines, 4 px per character. */
-    const lv_font_t *font = tom_thumb ? &pui_font_tom_thumb
+        fprintf(stderr, "pui_lvgl: unknown font '%s' (unscii, montserrat, tom_thumb or a .bin file)\n", cfg->font);
+    /* Tom Thumb and font files have one size: font_size does not apply. */
+    const lv_font_t *font = s_loaded_font ? s_loaded_font
+        : tom_thumb ? &pui_font_tom_thumb
         : cfg->font_size > 0 || cfg->font[0]
         ? font_for_size(cfg->font_size > 0 ? cfg->font_size : 14, unscii) : LV_FONT_DEFAULT;
+    s_font = font;
     if (mono) {
         set_theme(disp, lv_theme_mono_init(disp, true, font));
     } else {
@@ -333,6 +367,10 @@ void pui_lvgl_deinit(void)
     }
     s_display = NULL;
     s_group = s_previous_group = NULL;
+    /* After the display: its widgets and theme refer to the font. */
+    if (s_loaded_font && lv_is_initialized()) lv_binfont_destroy(s_loaded_font);
+    s_loaded_font = NULL;
+    s_font = NULL;
     s_input_count = 0;
     if (strcmp(s_config.driver, "headless") == 0) {
         free(s_headless_buf);

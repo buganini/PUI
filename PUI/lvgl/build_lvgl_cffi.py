@@ -389,6 +389,10 @@ extern lv_font_t lv_font_montserrat_48;
 extern lv_font_t cppui_font_montserrat_bold_14;
 extern lv_font_t cppui_font_montserrat_bold_28;
 extern lv_font_t pui_font_tom_thumb;
+lv_font_t * lv_binfont_create(const char * path);
+void lv_binfont_destroy(lv_font_t * font);
+/* The theme's text font (csrc/pui_lvgl.c): font/font_size keys or a font=<path> file. */
+const lv_font_t * pui_lvgl_font(void);
 
 /* Widgets */
 lv_obj_t * lv_label_create(lv_obj_t * parent);

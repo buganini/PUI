@@ -28,6 +28,8 @@
 #define LV_FONT_MONTSERRAT_44 1
 #define LV_FONT_MONTSERRAT_46 1
 #define LV_FONT_MONTSERRAT_48 1
+/* PUI's own fonts (csrc/fonts.cmake): Tom Thumb 3x5, font=tom_thumb. */
+#define PUI_FONT_TOM_THUMB 1
 #define LV_USE_FS_STDIO 1
 #define LV_FS_STDIO_LETTER 'A'
 #define LV_USE_LODEPNG 1

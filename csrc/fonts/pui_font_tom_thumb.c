@@ -6,6 +6,8 @@
 
 #include "lvgl.h"
 
+#if !defined(PUI_FONT_TOM_THUMB) || PUI_FONT_TOM_THUMB
+
 static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     /* U+0020 space */
     0x00,
@@ -662,3 +664,5 @@ const lv_font_t pui_font_tom_thumb = {
     .fallback = NULL,
     .user_data = NULL,
 };
+
+#endif /* PUI_FONT_TOM_THUMB */

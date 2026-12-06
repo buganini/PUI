@@ -1,11 +1,18 @@
-"""Convert a BDF bitmap font to an LVGL 9 font source (1 bpp, fmt_txt).
+"""Convert a BDF bitmap font to an LVGL 9 font (1 bpp): a C source, or with
+an output name ending in .bin a binary font for the font=<path> driver key
+(lv_binfont_create).
+
+    python csrc/fonts/bdf_to_lvgl.py tom-thumb.bdf tom-thumb.bin
 
     python csrc/fonts/bdf_to_lvgl.py csrc/fonts/tom-thumb.bdf pui_font_tom_thumb \
         "Tom Thumb by Robey Pointer, MIT licence: https://robey.lag.net/2010/01/23/tiny-monospace-font.html" \
         > csrc/fonts/pui_font_tom_thumb.c
 
 lv_font_conv only reads outline fonts; pixel fonts are kept exactly as drawn.
+The font is compiled only if the macro named after it in upper case (e.g.
+PUI_FONT_TOM_THUMB in lv_conf.h) is 1 or undefined.
 """
+import struct
 import sys
 
 
@@ -75,7 +82,50 @@ def ranges(codes):
     return result
 
 
+def table(label, body):
+    """A binfont table: its length (with this 8-byte heading), label, body;
+    padded to 4 bytes."""
+    body += b"\0" * (-len(body) % 4)
+    return struct.pack("<I4s", 8 + len(body), label) + body
+
+
+def write_bin(path, out):
+    """The binary format read by LVGL's lv_binfont_loader.c."""
+    glyphs, props = parse(path)
+    ascent, descent = props["FONT_ASCENT"], props["FONT_DESCENT"]
+    advances = {g["advance"] for g in glyphs}
+    # Glyph headings of 8 + 2*4 + 2*4 bits keep the bitmaps byte-aligned.
+    adv_bits, xy_bits, wh_bits = 8, 4, 4
+    for g in glyphs:
+        if not (-8 <= g["x"] < 8 and -8 <= g["y"] < 8 and g["w"] < 16 and g["h"] < 16 and g["advance"] < 256):
+            sys.exit(f"{g['name']}: glyph too large for the 4-bit binfont fields")
+    head = struct.pack(
+        "<IHHHhHhHhhHHBBBBBBBBBBhH",
+        1, 3, ascent + descent,                      # version, tables (no kern), size
+        ascent, -descent, ascent, -descent, 0,       # ascent, descent, typo_*, line gap
+        -descent, ascent,                            # min_y, max_y
+        advances.pop() if len(advances) == 1 else 0, 0,  # default advance, kern scale
+        1, 0, 0, 1,                                  # u32 loca, u8 glyph ids, px advances, bpp
+        xy_bits, wh_bits, adv_bits, 0, 0, 0,         # field bits, raw bitmaps, no subpx
+        -1, 1)                                       # underline
+    runs = ranges([g["code"] for g in glyphs])
+    cmap = struct.pack("<I", len(runs)) + b"".join(
+        struct.pack("<IIHHHBB", 0, start, length, gid, 0, 2, 0)  # FORMAT0_TINY
+        for start, length, gid in runs)
+    glyf, offsets = b"", []
+    for g in [{"advance": 0, "x": 0, "y": 0, "w": 0, "h": 0, "rows": []}] + glyphs:
+        offsets.append(8 + len(glyf))
+        heading = (g["advance"] << 16 | (g["x"] & 15) << 12 | (g["y"] & 15) << 8
+                   | g["w"] << 4 | g["h"])
+        glyf += heading.to_bytes(3, "big") + bytes(pack(bits(g)) if g["w"] and g["h"] else [])
+    loca = struct.pack(f"<I{len(offsets)}I", len(offsets), *offsets)
+    with open(out, "wb") as f:
+        f.write(table(b"head", head) + table(b"cmap", cmap) + table(b"loca", loca) + table(b"glyf", glyf))
+
+
 def main(path, name, credit=None):
+    if name.endswith(".bin"):
+        return write_bin(path, name)
     glyphs, props = parse(path)
     ascent, descent = props["FONT_ASCENT"], props["FONT_DESCENT"]
     out = []
@@ -87,7 +137,10 @@ def main(path, name, credit=None):
         w(f" * {credit}")
     w(" ******************************************************************************/")
     w("")
+    guard = name.upper()
     w('#include "lvgl.h"')
+    w("")
+    w(f"#if !defined({guard}) || {guard}")
     w("")
     w("static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {")
     dscs, index = [], 0
@@ -141,6 +194,8 @@ def main(path, name, credit=None):
     w("    .fallback = NULL,")
     w("    .user_data = NULL,")
     w("};")
+    w("")
+    w(f"#endif /* {guard} */")
     print("\n".join(out))
 
 

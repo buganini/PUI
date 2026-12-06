@@ -120,6 +120,40 @@ print(font == ffi.addressof(lib, 'lv_font_montserrat_8'), font.line_height, w.x)
         self.assertEqual(results['#font=unscii#font_size=8'][:2], ['False', '9'])
         self.assertEqual(results['#font=tom_thumb'], ['False', '6', '20'])  # 4 px per character
 
+    def test_font_file(self):
+        """font=<path> loads a binary font: Tom Thumb converted by
+        bdf_to_lvgl.py renders exactly as the built-in one."""
+        check = """
+import hashlib, sys, PUI.lvgl
+PUI.lvgl.setDriver('headless#width=128#height=64#theme=mono#font=' + sys.argv[1])
+from PUI.lvgl import *
+from PUI.lvgl.base import ffi, lib
+text = ''.join(chr(c) for c in range(32, 127)) + 'äöü©°'
+class App(Application):
+    def content(self):
+        with Window():
+            for i in range(0, len(text), 32):
+                Label(text[i:i + 32])
+app = App(); app.sync()
+win = app.children[0].ui
+lib.lv_obj_update_layout(win)
+snap = lib.lv_snapshot_take(win, lib.LV_COLOR_FORMAT_ARGB8888)
+print(lib.pui_lvgl_font().line_height, hashlib.md5(bytes(ffi.buffer(snap.data, snap.data_size))).hexdigest())
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            font = os.path.join(tmp, 'tom-thumb.bin')
+            subprocess.run([sys.executable, str(ROOT / 'csrc' / 'fonts' / 'bdf_to_lvgl.py'),
+                            str(ROOT / 'csrc' / 'fonts' / 'tom-thumb.bdf'), font], check=True)
+            results = {}
+            for key in ('tom_thumb', font, os.path.join(tmp, 'missing.bin')):
+                run = subprocess.run([sys.executable, '-c', check, key], capture_output=True, text=True,
+                                     cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT)), timeout=60)
+                self.assertEqual(run.returncode, 0, run.stderr[-4000:])
+                results[key] = run.stdout.split(), run.stderr
+        self.assertEqual(results[font][0][0], '6')
+        self.assertEqual(results[font][0], results['tom_thumb'][0])
+        self.assertIn('cannot load font file', results[os.path.join(tmp, 'missing.bin')][1])
+
 
 if __name__ == '__main__':
     unittest.main()

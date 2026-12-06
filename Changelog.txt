@@ -1,4 +1,4 @@
-Unreleased:
+1.12:
     * Fix PySide6 and Textual TextField keeping the edited text when the model is set back to its value from before the edit (for example cleared in a change handler) before the next update
     * PySide6 TextField handles Enter: it no longer reaches the Window keypress callback as well
     * Add TextField .submit(callback): Enter pressed, after change if the text was edited, not on focus loss (PySide6, wx, Textual, tkinter, Flet, LVGL)

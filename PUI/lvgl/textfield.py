@@ -62,6 +62,11 @@ class _Editor(LBaseWidget):
             if _focused is not None and _focused.get_node() is self:
                 _focused = None
             self._commit()
+            if code == lib.LV_EVENT_READY:
+                node = self.get_node()
+                ev = PUIEvent()
+                ev.value = _ffi_text(node.ui)
+                node._submit(ev)
         else:
             super()._lv_event(code, e)
 

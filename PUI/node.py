@@ -122,6 +122,7 @@ class PUINode():
         self._onMouseDown = None
         self._onMouseUp = None
         self._onMouseMove = None
+        self._onSubmit = None
         self._onMouseEnter = None
         self._onMouseLeave = None
         self._onWheel = None
@@ -285,6 +286,7 @@ class PUINode():
         self._onMouseDown = None
         self._onMouseUp = None
         self._onMouseMove = None
+        self._onSubmit = None
         self._onMouseEnter = None
         self._onMouseLeave = None
         self._onWheel = None
@@ -374,6 +376,7 @@ class PUINode():
         self._onMouseDown = None
         self._onMouseUp = None
         self._onMouseMove = None
+        self._onSubmit = None
         self._onMouseEnter = None
         self._onMouseLeave = None
         self._onWheel = None
@@ -810,6 +813,17 @@ class PUINode():
         node = self.get_node()
         if node._onInput:
             cb, cb_args, cb_kwargs = node._onInput
+            node._invoke_callback(cb, e, *cb_args, **cb_kwargs)
+
+    def submit(self: _t.NodeT, callback: _t.Callback, *cb_args: _t.Any, **cb_kwargs: _t.Any) -> _t.NodeT:
+        """Enter pressed in a TextField (after change, if the text was edited)."""
+        self._onSubmit = callback, cb_args, cb_kwargs
+        return self
+
+    def _submit(self, e, *args, **kwargs):
+        node = self.get_node()
+        if node._onSubmit:
+            cb, cb_args, cb_kwargs = node._onSubmit
             node._invoke_callback(cb, e, *cb_args, **cb_kwargs)
 
     def mousedown(self: _t.NodeT, callback: _t.Callback, *cb_args: _t.Any, **cb_kwargs: _t.Any) -> _t.NodeT:

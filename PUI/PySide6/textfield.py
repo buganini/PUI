@@ -11,6 +11,10 @@ class _LineEdit(QtWidgets.QLineEdit):
         # window's keypress must not get it too.
         if event.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             event.accept()
+            node = self.node.get_node()
+            e = PUIEvent()
+            e.value = self.text()
+            node._submit(e)
 
 
 class TextField(QtBaseWidget):

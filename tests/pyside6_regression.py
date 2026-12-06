@@ -215,13 +215,13 @@ class PySide6Regression(unittest.TestCase):
     def test_textfield_enter_does_not_reach_window_keypress(self):
         from PySide6 import QtTest
         model = DummyBinding('')
-        keys, changes = [], []
+        keys, changes, submits = [], [], []
 
         class Example(Application):
             def content(self):
                 with Window().keypress(lambda e: keys.append(e.text)):
                     with VBox():
-                        TextField(model).change(lambda e: changes.append(e.value))
+                        TextField(model).change(lambda e: changes.append(e.value)).submit(lambda e: submits.append(e.value))
                         Label('other')
 
         root = Example()
@@ -234,6 +234,15 @@ class PySide6Regression(unittest.TestCase):
         self.assertEqual(model.value, 'ab')
         self.assertEqual(changes[:1], ['ab'])
         self.assertEqual(keys, [])
+        self.assertEqual(submits, ['ab'])
+        # Focus loss commits but does not submit.
+        native.setFocus()
+        QtTest.QTest.keyClicks(native, 'c')
+        native.editingFinished.emit()
+        self.assertEqual((model.value, submits), ('abc', ['ab']))
+        # Enter on an unedited field still submits.
+        QtTest.QTest.keyClick(native, QtCore.Qt.Key.Key_Return)
+        self.assertEqual(submits, ['ab', 'abc'])
         # Enter outside a field still reaches the window.
         QtTest.QTest.keyClick(window, QtCore.Qt.Key.Key_Return)
         self.assertEqual(keys, ['\r'])

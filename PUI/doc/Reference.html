@@ -1263,6 +1263,11 @@ Triggered when editing is finished in <code>TextField</code>
 <ul>
     <li>.value: new value</li>
 </ul>
+<h3 id="submit">submit</h3>
+Triggered when Enter is pressed in <code>TextField</code>, after <code>change</code> if the text was edited; not on focus loss
+<ul>
+    <li>.value: text in the field</li>
+</ul>
 
 <h1 id="declarative-components-1">Declarative Components</h1>
 <h2 id="responsive-layout">Responsive / Adaptive Layout</h2>
@@ -2129,6 +2134,7 @@ TextField(model, edit_model=None, *, placeholder=None)
 <ul>
     <li>.input: edit buffer changed</li>
     <li>.change: editing finished</li>
+    <li>.submit: Enter pressed (PySide6: Enter no longer reaches the Window keypress callback)</li>
 </ul>
 
 

@@ -470,6 +470,24 @@ class TextualRegression(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual((native.value, model.value), ('', ''))
 
+    async def test_textfield_submit_on_enter(self):
+        model = DummyBinding('')
+        events = []
+
+        class Example(Application):
+            def content(self):
+                with Window():
+                    TextField(model).change(lambda e: events.append(('change', e.value))).submit(lambda e: events.append(('submit', e.value)))
+
+        root = Example()
+        async with root.ui.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            native = root.children[0].children[0].ui
+            await pilot.click(native)
+            await pilot.press('x', 'enter')
+            await pilot.pause()
+            self.assertEqual(events[-2:], [('change', 'x'), ('submit', 'x')])
+
     async def test_disabled_button_retains_widget_and_blocks_activation(self):
         clicks = []
 

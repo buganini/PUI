@@ -63,6 +63,9 @@ class TextField(TBase):
         e = PUIEvent()
         e.value = value
         self._change(e)
+        e = PUIEvent()
+        e.value = value
+        self._submit(e)
 
 
 class MaskedField(TextField):

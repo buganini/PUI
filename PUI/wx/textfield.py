@@ -50,6 +50,9 @@ class TextField(WxBaseWidget):
     def on_enter(self, event):
         node = self.get_node()
         node.commit()
+        e = PUIEvent()
+        e.value = node.ui.GetValue()
+        node._submit(e)
         getWindow(node.parent).SetFocus()
 
     def on_textchanged(self, event):

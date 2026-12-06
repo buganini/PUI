@@ -90,6 +90,10 @@ class TextField(FBase):
 
     def on_submit(self, e):
         self.on_change(e)
+        node = self.get_node()
+        ev = PUIEvent()
+        ev.value = node.ui.value
+        node._submit(ev)
 
 
 class MaskedField(TextField):

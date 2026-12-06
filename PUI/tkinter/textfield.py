@@ -88,6 +88,10 @@ class TextField(TkBaseWidget):
 
     def on_return(self, event):
         self.on_change()
+        node = self.get_node()
+        e = PUIEvent()
+        e.value = node.variable.get()
+        node._submit(e)
         self.get_node().tkparent.ui.focus_set()
         return 'break'
 

@@ -86,6 +86,13 @@ class TextField(TkBaseWidget):
         event.value = value
         node._change(event)
 
+    def __pui_binder__(self):
+        from ..refs import FocusBinder
+        return FocusBinder(self, self.get_poster())
+
+    def _focus(self):
+        self.ui.focus_set()
+
     def on_return(self, event):
         self.on_change()
         node = self.get_node()

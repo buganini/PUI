@@ -592,6 +592,24 @@ class TkinterRegression(unittest.TestCase):
             self.assertFalse(dispatcher.pending)
             self.assertEqual(calls, [get_ident()])
 
+    def test_textfield_ref_focus(self):
+        import PUI.tkinter as UI
+        class Example(Application):
+            def content(self):
+                with Window():
+                    with VBox():
+                        TextField(DummyBinding('')).ref('tk-focus-first')
+                        TextField(DummyBinding('')).ref('tk-focus-second')
+        self.root = Example()
+        self.root.sync()
+        self.root.ui.update()
+        first = self.root.children[0].children[0].children[0].ui
+        second = self.root.children[0].children[0].children[1].ui
+        UI.ref('tk-focus-second').focus()
+        self.wait_for(lambda: self.root.ui.focus_get() is second)
+        UI.ref('tk-focus-first').focus()
+        self.wait_for(lambda: self.root.ui.focus_get() is first)
+
     def test_window_ref_live_fullscreen_and_minimize_commands(self):
         import PUI.tkinter as UI
         class Example(Application):

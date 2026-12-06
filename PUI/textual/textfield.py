@@ -45,6 +45,13 @@ class TextField(TBase):
         self.ui.placeholder = '' if self.placeholder is None else self.placeholder
         super().update(prev)
 
+    def __pui_binder__(self):
+        from ..refs import FocusBinder
+        return FocusBinder(self, self.get_poster())
+
+    def _focus(self):
+        self.ui.focus()
+
     def _tchanged(self, value): # editing
         node = self.get_node()
         node.editing = True

@@ -488,6 +488,29 @@ class TextualRegression(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(events[-2:], [('change', 'x'), ('submit', 'x')])
 
+    async def test_textfield_ref_focus(self):
+        from PUI import ref
+
+        class Example(Application):
+            def content(self):
+                with Window():
+                    with VBox():
+                        TextField(DummyBinding('')).ref('textual-focus-field')
+                        TextField(DummyBinding(''))
+
+        root = Example()
+        async with root.ui.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            first = root.children[0].children[0].children[0].ui
+            second = root.children[0].children[0].children[1].ui
+            await pilot.click(second)
+            await pilot.pause()
+            self.assertIs(root.ui.focused, second)
+            ref('textual-focus-field').focus()
+            await pilot.pause()
+            await pilot.pause()
+            self.assertIs(root.ui.focused, first)
+
     async def test_disabled_button_retains_widget_and_blocks_activation(self):
         clicks = []
 

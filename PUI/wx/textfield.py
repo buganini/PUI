@@ -47,6 +47,13 @@ class TextField(WxBaseWidget):
 
         super().update(prev)
 
+    def __pui_binder__(self):
+        from ..refs import FocusBinder
+        return FocusBinder(self, self.get_poster())
+
+    def _focus(self):
+        self.ui.SetFocus()
+
     def on_enter(self, event):
         node = self.get_node()
         node.commit()

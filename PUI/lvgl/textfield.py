@@ -85,6 +85,13 @@ class TextField(_Editor):
         self.edit_model = edit_model
         self.placeholder = placeholder
 
+    def __pui_binder__(self):
+        from ..refs import FocusBinder
+        return FocusBinder(self, self.get_poster())
+
+    def _focus(self):
+        lib.lv_group_focus_obj(self.ui)
+
     def configure(self, prev):
         store = self._native.store
         lib.lv_textarea_set_placeholder_text(self.ui, text_bytes(self.placeholder or ''))

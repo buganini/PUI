@@ -2136,6 +2136,13 @@ TextField(model, edit_model=None, *, placeholder=None)
     <li>.change: editing finished</li>
     <li>.submit: Enter pressed (PySide6: Enter no longer reaches the Window keypress callback)</li>
 </ul>
+<p><code>.ref(name)</code> gives the TextField (and MaskedField) a binder with <code>focus()</code>, which queues a keyboard focus change to the field on the UI thread. For example, keep typing after Enter:</p>
+<pre><code>TextField(state("line")).ref("example.input").submit(send)
+
+def send(e):
+    ...
+    ref("example.input").focus()</code></pre>
+<p>PySide6, wx, Tkinter, Textual, Flet and LVGL. The Web and Pyodide TextField binders have no <code>focus()</code>.</p>
 
 
 <h2 id="textedit">TextEdit</h2>

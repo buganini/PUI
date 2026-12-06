@@ -40,6 +40,27 @@ class NodeBinder:
                 raise
 
 
+class FocusBinder(NodeBinder):
+    """Binder of an editor: focus() moves keyboard focus to it."""
+    def focus(self):
+        node = self.node.get_node()
+        if node is None or node.destroyed:
+            raise RuntimeError('The referenced node has been destroyed')
+
+        def apply():
+            node = self.node.get_node()
+            if node is not None and not node.destroyed and node.ui is not None:
+                node._focus()
+
+        try:
+            self._post(apply)
+        except RuntimeError:
+            node = self.node.get_node()
+            if node is not None and not node.destroyed:
+                raise
+        return self
+
+
 def ref_set(node):
     if node._ref is None:
         return

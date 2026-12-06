@@ -34,6 +34,29 @@ class WxRegression(unittest.TestCase):
             root.sync()
         self.assertNotIn('<ERROR', output.getvalue())
 
+    def test_textfield_ref_focus(self):
+        import PUI.wx as UI
+        class Example(Application):
+            def content(self):
+                with Window():
+                    with VBox():
+                        TextField(DummyBinding('')).ref('wx-focus-first')
+                        TextField(DummyBinding('')).ref('wx-focus-second')
+        root = Example()
+        self.sync(root)
+        window = root.children[0].ui
+        window.Show()
+        window.Raise()
+        self.pump()
+        first = root.children[0].children[0].children[0].ui
+        second = root.children[0].children[0].children[1].ui
+        UI.ref('wx-focus-second').focus()
+        self.pump()
+        self.assertIs(wx.Window.FindFocus(), second)
+        UI.ref('wx-focus-first').focus()
+        self.pump()
+        self.assertIs(wx.Window.FindFocus(), first)
+
     def test_literal_ampersands_in_labels_and_buttons(self):
         class Example(Application):
             text = 'State & Binding'

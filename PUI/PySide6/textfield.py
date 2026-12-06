@@ -63,6 +63,13 @@ class TextField(QtBaseWidget):
 
         super().update(prev)
 
+    def __pui_binder__(self):
+        from ..refs import FocusBinder
+        return FocusBinder(self, self.get_poster())
+
+    def _focus(self):
+        self.ui.setFocus(QtCore.Qt.FocusReason.OtherFocusReason)
+
     def on_editing_finished(self): # finish editing
         node = self.get_node()
         node.editing = False

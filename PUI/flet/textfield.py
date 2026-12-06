@@ -88,6 +88,15 @@ class TextField(FBase):
         if app is not None and app.focused_editor is not None and app.focused_editor.get_node() is self.get_node():
             app.focused_editor = None
 
+    def __pui_binder__(self):
+        from ..refs import FocusBinder
+        return FocusBinder(self, self.get_poster())
+
+    def _focus(self):
+        # Poster callbacks run off the event loop; Flet's focus() is a coroutine.
+        import asyncio
+        asyncio.run_coroutine_threadsafe(self.ui.focus(), self.root.application().loop)
+
     def on_submit(self, e):
         self.on_change(e)
         node = self.get_node()

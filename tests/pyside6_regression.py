@@ -130,6 +130,44 @@ class PySide6Regression(unittest.TestCase):
             if not root.destroyed:
                 recur_delete(root, root, True)
 
+    def test_textfield_ref_focus_after_submit(self):
+        from PySide6 import QtTest
+        import PUI.PySide6 as UI
+        model = DummyBinding('')
+        submits = []
+
+        def submit(e):
+            submits.append(e.value)
+            UI.ref('qt-focus-field').focus()
+
+        class Example(Application):
+            def content(self):
+                with Window():
+                    with VBox():
+                        TextField(model).ref('qt-focus-field').submit(submit)
+                        TextField(DummyBinding(''))
+
+        root = Example()
+        root.ui = self.app
+        try:
+            root.sync()
+            window = root.children[0].ui
+            native = root.children[0].children[0].children[0].ui
+            window.show()
+            window.activateWindow()
+            native.setFocus()
+            self.app.processEvents()
+            QtTest.QTest.keyClicks(native, 'ab')
+            QtTest.QTest.keyClick(native, QtCore.Qt.Key.Key_Return)
+            self.assertEqual(submits, ['ab'])
+            self.assertFalse(native.hasFocus())  # editing finished clears focus
+            for _ in range(5): self.app.processEvents()
+            self.assertTrue(native.hasFocus())
+        finally:
+            recur_delete(root, root, True)
+        with self.assertRaises(KeyError):
+            UI.ref('qt-focus-field')
+
     def test_window_ref_commands_preserve_other_state_bits(self):
         import PUI
         import PUI.PySide6 as UI

@@ -28,5 +28,8 @@ foreach(size 14 28)
         "${CMAKE_CURRENT_SOURCE_DIR}/fonts/cppui_font_symbols_${size}.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/fonts/cppui_font_montserrat_bold_${size}.c")
 endforeach()
+# Tom Thumb 3x5 (Robey Pointer, MIT; fonts/tom-thumb.bdf), converted by
+# fonts/bdf_to_lvgl.py: the font=tom_thumb driver key.
+list(APPEND pui_font_sources "${CMAKE_CURRENT_SOURCE_DIR}/fonts/pui_font_tom_thumb.c")
 set_property(TARGET lvgl PROPERTY SOURCES "${pui_font_sources}")
 target_compile_definitions(lvgl PUBLIC PUI_LVGL_BOLD_FONTS=1)

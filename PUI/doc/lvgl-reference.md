@@ -106,6 +106,7 @@ driver accepts:
 | --- | --- | --- |
 | `theme` | `mono` on ili9341, st7789 and sh1106; `default` on sdl2, x11 and headless | `default`: LVGL's default theme; `mono`: black and white, lit text on a dark background |
 | `font_size` (or `fontSize`) | 8 on sh1106, else Montserrat 14 | Default text size in pixels: the closest Unscii pixel font (8 or 16) with the `mono` theme, else the closest Montserrat (8–48) |
+| `font` | `unscii` with `mono`, else `montserrat` | Font family for `font_size`: `unscii` (8, 16) or `montserrat` (8–48). Montserrat is proportional, so more text fits a line, but its anti-aliased strokes can break up at 1 bit. `tom_thumb` is the Tom Thumb 3x5 pixel font (Latin-1, one size: 6 px lines, 4 px per character, so 32 characters and 10 rows fit 128x64); `font_size` is ignored |
 
 The outer padding of top-level layouts, 11 px with Montserrat 14, scales with the
 default font, so a 128x64 panel with the 8 px font keeps more room for content.
@@ -157,7 +158,7 @@ LVGL renders in 1-bit colour,
 so pixels brighter than mid-grey are lit; only changed columns are sent. The `mono`
 theme and 8 px Unscii font are the defaults: anti-aliased Montserrat text breaks
 up at 1 bit. With the 8 px font a 128x64 panel fits about 14 characters per row
-and, depending on layout gaps, 4 to 6 rows.
+and, depending on layout gaps, 4 to 6 rows; with `font=tom_thumb`, 32 characters.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -188,6 +189,8 @@ reset on GPIO 25: `sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=
 Text uses LVGL's bundled Montserrat bitmap fonts, with fallbacks for a few symbols
 (× · – →); bold exists only at 14 and 28 px. The Unscii 8 and 16 px pixel fonts
 serve the `mono` theme; `font_size` in the driver string picks the default size,
+`font=montserrat`, `font=unscii` or `font=tom_thumb` (Tom Thumb 3x5 by Robey
+Pointer, MIT licence) its family,
 and a widget's `fontSize` style picks a Montserrat size. There is no input method (IME), so
 text needing composition, such as Chinese or Japanese, cannot be typed.
 

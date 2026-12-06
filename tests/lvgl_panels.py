@@ -91,6 +91,35 @@ class Theme(unittest.TestCase):
         self.assertEqual(screen_opa, 255)
         self.assertEqual(corner, 0)  # mono: dark background
 
+    def test_font_family(self):
+        """font= picks the family of the theme's font: Unscii by default with
+        the mono theme, Montserrat or Tom Thumb on request."""
+        check = """
+import sys, PUI.lvgl
+PUI.lvgl.setDriver('headless#width=128#height=64#theme=mono' + sys.argv[1])
+from PUI.lvgl import *
+from PUI.lvgl.base import ffi, lib
+class App(Application):
+    def content(self):
+        with Window():
+            Label('x')
+app = App(); app.sync()
+font = lib.lv_obj_get_style_text_font(app.children[0].children[0].ui, 0)
+w = ffi.new('lv_point_t *')
+lib.lv_text_get_size(w, b'Hello', font, 0, 0, 1 << 20, 0)
+print(font == ffi.addressof(lib, 'lv_font_montserrat_8'), font.line_height, w.x)
+"""
+        results = {}
+        for keys in ('#font_size=8', '#font=montserrat#font_size=8', '#font=unscii#font_size=8', '#font=tom_thumb'):
+            run = subprocess.run([sys.executable, '-c', check, keys], capture_output=True, text=True,
+                                 cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT)), timeout=60)
+            self.assertEqual(run.returncode, 0, run.stderr[-4000:])
+            results[keys] = run.stdout.split()
+        self.assertEqual(results['#font_size=8'][:2], ['False', '9'])  # Unscii 8
+        self.assertEqual(results['#font=montserrat#font_size=8'][:2], ['True', '10'])
+        self.assertEqual(results['#font=unscii#font_size=8'][:2], ['False', '9'])
+        self.assertEqual(results['#font=tom_thumb'], ['False', '6', '20'])  # 4 px per character
+
 
 if __name__ == '__main__':
     unittest.main()

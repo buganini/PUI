@@ -7,9 +7,10 @@
 #include <stdint.h>
 #include <lvgl.h>
 
-/* Bold Montserrat faces compiled in by csrc/fonts.cmake. */
+/* Bold Montserrat faces and Tom Thumb, compiled in by csrc/fonts.cmake. */
 LV_FONT_DECLARE(cppui_font_montserrat_bold_14)
 LV_FONT_DECLARE(cppui_font_montserrat_bold_28)
+LV_FONT_DECLARE(pui_font_tom_thumb)
 
 typedef struct {
     char driver[32];
@@ -22,6 +23,7 @@ typedef struct {
     int  i2c_bus, address;     /* sh1106 over I2C: /dev/i2c-N and 7-bit address */
     char theme[16];            /* "default" or "mono"; empty: the driver's choice */
     int  font_size;            /* default font size in px; 0: the driver's choice */
+    char font[16];             /* "unscii", "montserrat" or "tom_thumb"; empty: by theme */
 } pui_display_config_t;
 
 

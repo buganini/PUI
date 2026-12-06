@@ -46,11 +46,11 @@ static void config_resolve_theme(pui_display_config_t *cfg)
     if (cfg->font_size <= 0 && strcmp(cfg->driver, "sh1106") == 0) cfg->font_size = 8;
 }
 
-/* Closest bundled font to a pixel size: the Unscii pixel fonts (8, 16) for
-   the mono theme, Montserrat (8-48) otherwise. */
-static const lv_font_t *font_for_size(int size, int mono)
+/* Closest bundled font to a pixel size: the Unscii pixel fonts (8, 16) or
+   Montserrat (8-48). */
+static const lv_font_t *font_for_size(int size, int unscii)
 {
-    if (mono) return size >= 12 ? &lv_font_unscii_16 : &lv_font_unscii_8;
+    if (unscii) return size >= 12 ? &lv_font_unscii_16 : &lv_font_unscii_8;
     static const lv_font_t *const montserrat[] = {
         &lv_font_montserrat_8, &lv_font_montserrat_10, &lv_font_montserrat_12,
         &lv_font_montserrat_14, &lv_font_montserrat_16, &lv_font_montserrat_18,
@@ -79,7 +79,18 @@ static void set_theme(lv_display_t *disp, lv_theme_t *theme)
 static void apply_theme(lv_display_t *disp, const pui_display_config_t *cfg)
 {
     int mono = strcmp(cfg->theme, "mono") == 0;
-    const lv_font_t *font = cfg->font_size > 0 ? font_for_size(cfg->font_size, mono) : LV_FONT_DEFAULT;
+    /* The font family defaults to Unscii with the mono theme, else Montserrat. */
+    int unscii = mono;
+    int tom_thumb = 0;
+    if (strcmp(cfg->font, "unscii") == 0) unscii = 1;
+    else if (strcmp(cfg->font, "montserrat") == 0) unscii = 0;
+    else if (strcmp(cfg->font, "tom_thumb") == 0) tom_thumb = 1;
+    else if (cfg->font[0])
+        fprintf(stderr, "pui_lvgl: unknown font '%s' (unscii, montserrat or tom_thumb)\n", cfg->font);
+    /* Tom Thumb has one size: 6 px lines, 4 px per character. */
+    const lv_font_t *font = tom_thumb ? &pui_font_tom_thumb
+        : cfg->font_size > 0 || cfg->font[0]
+        ? font_for_size(cfg->font_size > 0 ? cfg->font_size : 14, unscii) : LV_FONT_DEFAULT;
     if (mono) {
         set_theme(disp, lv_theme_mono_init(disp, true, font));
     } else {
@@ -136,6 +147,7 @@ static int parse_driver_config(const char *input, pui_display_config_t *cfg)
         else if (strcmp(key, "address") == 0)      cfg->address = (int)strtol(val, NULL, 0);
         else if (strcmp(key, "theme") == 0)        snprintf(cfg->theme, sizeof(cfg->theme), "%s", val);
         else if (strcmp(key, "font_size") == 0 || strcmp(key, "fontSize") == 0) cfg->font_size = atoi(val);
+        else if (strcmp(key, "font") == 0)         snprintf(cfg->font, sizeof(cfg->font), "%s", val);
     }
     free(buf);
     config_resolve(cfg);

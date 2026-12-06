@@ -204,6 +204,32 @@ after the first `content()`: an app that measures text there should redraw once
 the display is up. There is no input method (IME), so
 text needing composition, such as Chinese or Japanese, cannot be typed.
 
+### Fonts in the build
+
+The built-in fonts are compiled into the native module; choosing them takes a
+rebuild (`make build_lvgl_*`), unlike a `font=<path>` file.
+
+- `csrc/lv_conf.h`: LVGL's own fonts, `LV_FONT_UNSCII_8`/`_16` and
+  `LV_FONT_MONTSERRAT_8` to `_48` (even sizes), all 1 by default, and PUI's
+  `PUI_FONT_TOM_THUMB`.
+- `csrc/fonts.cmake`: PUI's own font sources in `csrc/fonts/`: the symbol
+  fallbacks patched into Montserrat 14 and 28, bold Montserrat 14 and 28, and
+  Tom Thumb (`pui_font_tom_thumb.c`, generated from `tom-thumb.bdf` by
+  `bdf_to_lvgl.py`).
+
+Montserrat 8–48 is most of the fonts' size; a build for a small device can keep
+just the sizes it uses. Turning off an LVGL font also needs its references removed:
+the `extern lv_font_t` line in `PUI/lvgl/build_lvgl_cffi.py` (the module would no
+longer link), and in `csrc/pui_lvgl.c` the `font_for_size()` table, which serves
+`font_size` and the `fontSize` style. Turning off Tom Thumb needs nothing else:
+the name then stands for the default font.
+
+To compile in another font, generate a C source (`lv_font_conv --format lvgl`, or
+`bdf_to_lvgl.py font.bdf <c_name> > font.c` for BDF), add it to `fonts.cmake`,
+declare it with `LV_FONT_DECLARE` in `csrc/pui_lvgl.h` and as `extern lv_font_t`
+in `build_lvgl_cffi.py`, and give it a `font` value in `apply_theme()` in
+`csrc/pui_lvgl.c`.
+
 ## Testing
 
 `PUI.lvgl.testing` renders an Application with the `headless` driver and saves

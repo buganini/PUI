@@ -1264,10 +1264,11 @@ Triggered when editing is finished in <code>TextField</code>
     <li>.value: new value</li>
 </ul>
 <h3 id="submit">submit</h3>
-Triggered when Enter is pressed in <code>TextField</code>, after <code>change</code> if the text was edited; not on focus loss
+Triggered when Enter is pressed in <code>TextField</code>, after <code>change</code> if the text was edited; not on focus loss. Enter on an unedited field still triggers it.
 <ul>
     <li>.value: text in the field</li>
 </ul>
+<p>PySide6, wx, Tkinter, Textual, Flet and LVGL; not Web or Pyodide. On PySide6 a focused TextField keeps Enter: it no longer also reaches the Window <code>.keypress()</code> callback.</p>
 
 <h1 id="declarative-components-1">Declarative Components</h1>
 <h2 id="responsive-layout">Responsive / Adaptive Layout</h2>
@@ -1592,6 +1593,8 @@ def maximize_window(self, event):
 <h3>Window binder commands</h3>
 <p>Desktop Window commands are asynchronous, including when called on the UI thread: returning means the request was queued, not that the window has changed. Obtain the binder with <code>ref(name)</code> on the UI thread and pass it to background workers. This does not make ordinary node methods or registry mutation thread-safe. PySide6 uses a queued signal, wx uses <code>CallAfter</code>, Flet uses its page event loop's <code>call_soon_threadsafe</code>, and Tk uses a Python queue drained on its UI thread every 10 ms (at most 256 callbacks per batch). Tk workers never call <code>after()</code> or other Tk APIs. An active event loop is required; there is no synchronous completion result. A request queued before same-key reconciliation operates on the updated node. Queued requests are discarded after destruction/replacement; submitting through an already-invalid binder raises <code>RuntimeError</code>. Tk cancels its queue timer and clears pending work when the application closes.</p>
 <p><code>fullscreen(enabled: bool)</code>, <code>maximize(enabled: bool)</code> and <code>minimize(enabled: bool)</code> request live native state changes without writing State. This is separate from Window's constructor arguments and declarative <code>.maximize()</code>/<code>.fullscreen()</code> setters, which remain initial-only.</p>
+<h3>TextField binder commands</h3>
+<p>TextField and MaskedField expose <code>focus()</code> on their binder: <code>ref(name).focus()</code> moves keyboard focus to the field. Like the other binder commands it is queued on the UI thread/event loop, also when called there, and is dropped if the field is destroyed or replaced first. Because it is queued, calling it from a <code>.submit()</code> callback takes effect after the field has given up focus at the end of editing, so the user can keep typing. PySide6, wx, Tkinter, Textual, Flet and LVGL; the Web and Pyodide TextField binders have no <code>focus()</code>.</p>
 <p>Each backend Window overrides <code>__pui_binder__()</code> to return its own binder, whose methods schedule the native backend operations on the UI thread/event loop. The shared helper validates arguments, tracks the current live node and skips queued work whose node has been destroyed. Each update publishes a new binder; no binder cache or separate reference-target object is kept on the node. PySide6, wx, desktop Flet and Tkinter implement these commands. Minimization preserves the restore state: unminimizing should restore the maximized/fullscreen window rather than force normal size. Changing maximize/fullscreen does not intentionally unminimize a window. Native window-manager behavior and available state combinations vary; Tkinter/wx use their platform APIs. Textual and browser windows expose the same methods but log warnings for unsupported commands. See the <a href="web-reference.md#named-references">Web reference</a> for browser limitations. The cookbook's Refs example demonstrates node selection and desktop window commands.</p>
 
 <h2 id="application">Application</h2>
@@ -2136,13 +2139,13 @@ TextField(model, edit_model=None, *, placeholder=None)
     <li>.change: editing finished</li>
     <li>.submit: Enter pressed (PySide6: Enter no longer reaches the Window keypress callback)</li>
 </ul>
-<p><code>.ref(name)</code> gives the TextField (and MaskedField) a binder with <code>focus()</code>, which queues a keyboard focus change to the field on the UI thread. For example, keep typing after Enter:</p>
+<p><code>.ref(name)</code> gives the TextField (and MaskedField) a binder with <code>focus()</code> (see <a href="#refs">Named Node References</a>). For example, keep typing after Enter:</p>
 <pre><code>TextField(state("line")).ref("example.input").submit(send)
 
 def send(e):
     ...
     ref("example.input").focus()</code></pre>
-<p>PySide6, wx, Tkinter, Textual, Flet and LVGL. The Web and Pyodide TextField binders have no <code>focus()</code>.</p>
+<p><code>.submit</code> and <code>focus()</code>: PySide6, wx, Tkinter, Textual, Flet and LVGL; not Web or Pyodide.</p>
 
 
 <h2 id="textedit">TextEdit</h2>

@@ -3,6 +3,16 @@ from .. import _typing as _t
 from .. import *
 from .base import *
 
+class _LineEdit(QtWidgets.QLineEdit):
+    def keyPressEvent(self, event):
+        super().keyPressEvent(event)
+        # QLineEdit ignores Enter after editingFinished so that a dialog's
+        # default button sees it; the TextField has handled it, so the
+        # window's keypress must not get it too.
+        if event.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            event.accept()
+
+
 class TextField(QtBaseWidget):
     expand_x_prio = 4
     _masked = False
@@ -33,7 +43,7 @@ class TextField(QtBaseWidget):
                 self.ui.setText(model_value)
             self.ui.editingFinished.disconnect()
         else:
-            self.ui = QtWidgets.QLineEdit()
+            self.ui = _LineEdit()
             if self._masked:
                 self.ui.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
             self.ui.setFocusPolicy(QtCore.Qt.ClickFocus | QtCore.Qt.NoFocus)

@@ -212,6 +212,32 @@ class PySide6Regression(unittest.TestCase):
         root.sync()
         self.assertEqual((native.text(), edit.value), ('', ''))
 
+    def test_textfield_enter_does_not_reach_window_keypress(self):
+        from PySide6 import QtTest
+        model = DummyBinding('')
+        keys, changes = [], []
+
+        class Example(Application):
+            def content(self):
+                with Window().keypress(lambda e: keys.append(e.text)):
+                    with VBox():
+                        TextField(model).change(lambda e: changes.append(e.value))
+                        Label('other')
+
+        root = Example()
+        root.ui = self.app
+        root.sync()
+        window = root.children[0].ui
+        native = root.children[0].children[0].children[0].ui
+        QtTest.QTest.keyClicks(native, 'ab')
+        QtTest.QTest.keyClick(native, QtCore.Qt.Key.Key_Return)
+        self.assertEqual(model.value, 'ab')
+        self.assertEqual(changes[:1], ['ab'])
+        self.assertEqual(keys, [])
+        # Enter outside a field still reaches the window.
+        QtTest.QTest.keyClick(window, QtCore.Qt.Key.Key_Return)
+        self.assertEqual(keys, ['\r'])
+
     def test_application_title_and_explicit_window_titles(self):
         class Example(Application):
             window_title = None

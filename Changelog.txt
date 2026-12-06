@@ -1,5 +1,6 @@
 Unreleased:
     * Fix PySide6 and Textual TextField keeping the edited text when the model is set back to its value from before the edit (for example cleared in a change handler) before the next update
+    * PySide6 TextField handles Enter: it no longer reaches the Window keypress callback as well
     * Add LVGL sh1106 driver for SH1106 monochrome OLEDs over 4-wire SPI, 3-wire SPI or I2C (tested on a Raspberry Pi Zero 2 W with the Waveshare 1.3inch OLED HAT over 4-wire SPI; 3-wire SPI and I2C untested); fixed LVGL panels keep their own resolution instead of the first Window size
     * LVGL SPI drivers take GPIO pins as BCM numbers and add the Raspberry Pi gpiochip base (512 or more since kernel 6.6)
     * Add make build_lvgl_spi_pi_zero_w and build_lvgl_spi_pi_zero_2w: cross-compile the LVGL spi build with clang and a Raspberry Pi OS sysroot for the Python of the release Raspberry Pi Imager offers

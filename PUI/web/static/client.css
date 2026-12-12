@@ -79,6 +79,7 @@ body { display: flex; flex-direction: column; }
 .pui-cell-editing > .pui-cell-editor > span { flex: 0 0 auto; white-space: pre; }
 .pui-cell-editing input[type=text] { flex: 1 1 0; width: 0; height: 100%; line-height: inherit; }
 .pui-Table td:focus-within { background: #f0f4fa; }
+.pui-Table tr[aria-selected="true"] > td { background: #52799630; }
 .pui-cell-error { display: block; color: #b00020; font-size: 12px; }
 .pui-Image { object-fit: contain; }
 

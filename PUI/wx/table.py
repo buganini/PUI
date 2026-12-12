@@ -4,7 +4,7 @@ from .. import _typing as _t
 from collections.abc import Mapping, Sequence
 
 import wx.grid as gridlib
-from .._table import decorate, decorations, placeholder
+from .._table import check_selection, decorate, decorations, placeholder, same_key, select_row, selected_row
 from .base import *
 
 
@@ -288,8 +288,10 @@ class Table(WxBaseWidget):
     expand_x_prio = expand_y_prio = 4
 
     def __init__(self, model: _t.Any = None, autofit: bool = True, columnHeader: _t.Sequence[_t.Any] | None = None,
-                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None) -> None:
+                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None,
+                 selection: _t.Any = None) -> None:
         super().__init__()
+        self.selection = check_selection(selection)
         for name, count in (('columnCount', columnCount), ('rowCount', rowCount)):
             if count is not None and (not isinstance(count, int) or isinstance(count, bool) or count < 0):
                 raise ValueError(f'{name} must be a non-negative integer or None')
@@ -311,6 +313,10 @@ class Table(WxBaseWidget):
             self.header_sizes = self.ui.GetColLabelSize(), self.ui.GetRowLabelSize()
             self.ui.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self.on_click)
             self.ui.Bind(gridlib.EVT_GRID_CELL_LEFT_DCLICK, self.on_double_click)
+            self.ui.Bind(gridlib.EVT_GRID_SELECT_CELL, self.on_select_cell)
+            self.ui.Bind(gridlib.EVT_GRID_RANGE_SELECTED, self.on_range_selected)
+            self.ui._pui_restoring = self.ui._pui_rows = self.ui._pui_pending = False
+            self.ui._pui_selected = None
         if prev:
             self.header_sizes = prev.header_sizes
         super().update(prev)
@@ -324,6 +330,8 @@ class Table(WxBaseWidget):
             rows = self.rowCount if self.rowCount is not None else max(len(self.children), len(self.rowHeader or []))
             cols = self.columnCount if self.columnCount is not None else max(
                 [len(self.columnHeader or [])] + [len(row.children) for row in self.children])
+        view = grid.GetViewStart()
+        grid._pui_restoring = True
         grid.BeginBatch()
         try:
             for attr, count, added, deleted in (
@@ -358,6 +366,74 @@ class Table(WxBaseWidget):
             grid.ForceRefresh()
         finally:
             grid.EndBatch()
+            grid._pui_restoring = False
+        self._sync_selection(view)
+
+    def _sync_selection(self, view=None):
+        grid = self.ui
+        if (self.selection is not None) != grid._pui_rows:
+            grid._pui_rows = self.selection is not None
+            grid.SetSelectionMode(grid.GridSelectRows if grid._pui_rows else grid.GridSelectCells)
+        if not grid._pui_rows:
+            return
+        row = selected_row(self, grid.GetNumberRows())
+        key = None if row is None else self.selection.value
+        grid._pui_restoring = True
+        try:
+            if row is None:
+                if grid.IsSelection():
+                    grid.ClearSelection()
+            else:
+                # wx.Grid has no single-selection mode; keep the cursor and the one selected row together.
+                if grid.GetGridCursorRow() != row and grid.GetNumberCols():
+                    grid.SetGridCursor(row, max(grid.GetGridCursorCol(), 0))
+                if grid.GetSelectedRows() != [row]:
+                    grid.SelectRow(row)
+        finally:
+            grid._pui_restoring = False
+        if view is None:
+            return
+        moved = key is not None and not same_key(key, grid._pui_selected)
+        grid._pui_selected = key
+        if moved:
+            if grid.GetNumberCols():
+                grid.MakeCellVisible(row, max(grid.GetGridCursorCol(), 0))
+        elif grid.GetViewStart() != view:
+            grid.Scroll(*view)
+
+    def _user_select(self, row):
+        node = self.get_node()
+        grid = node.ui
+        if node.destroyed or node.selection is None or not grid or grid._pui_restoring:
+            return
+        if row is not None:
+            select_row(node, row)
+        # The grid is still handling the event and may yet clear or extend the selection.
+        if not grid._pui_pending:
+            grid._pui_pending = True
+            wx.CallAfter(self._collapse_selection)
+
+    def _collapse_selection(self):
+        node = self.get_node()
+        if node.destroyed or not node.ui:
+            return
+        node.ui._pui_pending = False
+        if node.selection is not None:
+            node._sync_selection()
+
+    def on_select_cell(self, event):
+        self._user_select(event.GetRow())
+        event.Skip()
+
+    def on_range_selected(self, event):
+        row, grid = None, event.GetEventObject()
+        top, bottom = event.GetTopRow(), event.GetBottomRow()
+        if event.Selecting() and (top == bottom or bottom - top + 1 < grid.GetNumberRows()):
+            # Label click, drag or Shift+arrow: the end away from the cursor is the row the user reached.
+            cursor = grid.GetGridCursorRow()
+            row = bottom if top == cursor else top if bottom == cursor or not top < cursor < bottom else cursor
+        self._user_select(row)
+        event.Skip()
 
     def dispatch(self, event, double=False):
         node = self.get_node()
@@ -377,6 +453,8 @@ class Table(WxBaseWidget):
 
     def on_click(self, event):
         self.dispatch(event)
+        # Clicking the current cell moves no cursor, so no select-cell event follows.
+        self._user_select(event.GetRow())
 
     def on_double_click(self, event):
         self.dispatch(event, True)

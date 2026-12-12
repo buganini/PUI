@@ -1,8 +1,9 @@
 from __future__ import annotations
+import asyncio
 from .. import _typing as _t
 from collections.abc import Mapping, Sequence
 
-from .._table import decorate, decorations, placeholder
+from .._table import check_selection, decorate, decorations, placeholder, select_row, selected_row
 from .base import *
 
 
@@ -66,8 +67,10 @@ class TableNode(PUINode):
 class Table(FBase):
     expand_x_prio, expand_y_prio = 4, 4
     def __init__(self, model: _t.Any = None, autofit: bool = True, columnHeader: _t.Sequence[_t.Any] | None = None,
-                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None) -> None:
+                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None,
+                 selection: _t.Any = None) -> None:
         super().__init__()
+        self.selection = check_selection(selection)
         for name, count in (('columnCount', columnCount), ('rowCount', rowCount)):
             if count is not None and (
                 not isinstance(count, int) or isinstance(count, bool) or count < 0
@@ -173,6 +176,30 @@ class Table(FBase):
             cell._set(value)
         root.redraw()
 
+    async def _tap_event(self, target, double=False):
+        node = self.get_node()
+        info = node._locate(target)
+        if info is not None and node.selection is not None:
+            node._preClicked()
+            node = node.get_node()
+            info = node._locate(target)
+            if info is None:
+                return
+            r, c, cell = info
+            model = node.model
+            select_row(node, r)
+            node = node.get_node()
+            if not node.destroyed and node.root.updating:
+                # The selection redraw replaces the adapter generation, which would
+                # drop the click and close an editor opened before it ran.
+                await asyncio.sleep(0)
+                node = node.get_node()
+            if cell is None:
+                if node.model is not model:
+                    return
+                target = (node.generation, r, c)
+        node._tap(target, double)
+
     def _tap(self, target, double=False):
         node = self.get_node()
         info = node._locate(target)
@@ -205,6 +232,16 @@ class Table(FBase):
             node.editor = _CellEditor(node, target, value)
             FView.application(node).ui.show_dialog(node.editor.dialog)
 
+    def _row_selected(self, native):
+        node = self.get_node()
+        if node.destroyed or node.selection is None:
+            return
+        row = next((r for r, item in enumerate(node.ui.rows) if item is native), None)
+        if row is not None:
+            node._preClicked()
+            # Tapping the selected row again keeps it selected, as a cell tap does.
+            select_row(node, row)
+
     def _render_cell(self, target, native, info):
         cell = info[2]
         editable = self._editable(info)
@@ -214,10 +251,10 @@ class Table(FBase):
             native = ft.DataCell(content='')
 
         async def tap(event):
-            self.get_node()._tap(target)
+            await self.get_node()._tap_event(target)
 
         async def double_tap(event):
-            self.get_node()._tap(target, double=True)
+            await self.get_node()._tap_event(target, double=True)
 
         native.on_tap, native.on_double_tap = tap, double_tap
         native.show_edit_icon = editable and choices is None and (
@@ -271,6 +308,11 @@ class Table(FBase):
         self.ui.columns += [ft.DataColumn(label=self._header('columnHeader', c)) for c in range(cols)]
         self.ui.heading_row_height = None if self._has_header('columnHeader') else 0
         native_rows = []
+        selected = selected_row(self, rows)
+
+        async def select_change(event):
+            self.get_node()._row_selected(event.control)
+
         for r in range(rows):
             row = self.children[r] if self.model is None and r < len(self.children) else None
             cells = [ft.DataCell(content=self._header('rowHeader', r))] if headers else []
@@ -285,6 +327,9 @@ class Table(FBase):
                     cells.append(ft.DataCell(content=''))
             native = row.ui if row is not None and row.ui is not None else ft.DataRow(cells=[])
             native.cells = cells
+            native.selected = r == selected
+            # Reached through cells without a tap handler: headers, blanks and choices.
+            native.on_select_change = select_change if self.selection is not None else None
             if row is not None:
                 row.ui = native
             native_rows.append(native)

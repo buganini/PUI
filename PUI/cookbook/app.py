@@ -19,6 +19,7 @@ from .imperative import *
 from .progressbar import *
 from .table import *
 from .table_adapter import *
+from .table_selection import *
 from .tree import *
 from .tree_adapter import *
 from .timeline import *
@@ -91,6 +92,7 @@ pages = [
     ("QTXWBYL", "Views", ViewsExample),
     ("QFTXWBYL", "Table", TableExample),
     ("QFTXWBYL", "Table(Adapter)", TableAdapterExample),
+    ("QFTXWBYL", "Table(Selection)", TableSelectionExample),
     ("QFTXWBYL", "Tree", TreeExample),
     ("QFTXWBYL", "Tree(Adapter)", TreeAdapterExample),
     ("QFTXWBYL", "State & Binding", BindingExample),

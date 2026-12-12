@@ -4,7 +4,7 @@ from .. import _typing as _t
 from copy import deepcopy
 import math
 
-from .._table import TableData, TableNode, CellEdit, text
+from .._table import TableData, TableNode, CellEdit, resolve, same_key, select_row, selected_row, text
 from ..state import ListBinding, DictBinding, Unstate
 from .widgets import BrowserNode
 
@@ -14,14 +14,17 @@ class Table(TableData, BrowserNode):
     native_event = 'table'
 
     def __init__(self, model: _t.Any = None, autofit: bool = True, columnHeader: _t.Sequence[_t.Any] | None = None,
-                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None) -> None:
+                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None,
+                 selection: _t.Any = None) -> None:
         super().__init__()
-        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount)
+        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount, selection)
         self._cells = {}
+        self._revealed = [None, 0]
 
     def update(self, prev):
         if prev is not None:
             self._cells = prev._cells
+            self._revealed = prev._revealed
         super().update(prev)
 
     # TableNode children are data declarations, not standalone Web elements.
@@ -82,10 +85,19 @@ class Table(TableData, BrowserNode):
                                 placeholder=hint))
             rendered.append(dict(id=self._row_key(r), cells=row))
         self._cells = current
-        return dict(rows=rendered, columns=[self._header('columnHeader', c) for c in range(cols)],
+        props = dict(rows=rendered, columns=[self._header('columnHeader', c) for c in range(cols)],
                     column_header=self._has_header('columnHeader'),
                     row_headers=[self._header('rowHeader', r) for r in range(rows)] if self._has_header('rowHeader') else None,
                     autofit=bool(self.autofit))
+        if self.selection is not None:
+            selected = selected_row(self, rows)
+            key = None if selected is None else resolve(self.selection)
+            # Only a selection whose key changed is scrolled into view by the client.
+            if key is not None and not same_key(key, self._revealed[0]):
+                self._revealed[1] += 1
+            self._revealed[0] = key
+            props.update(selected=selected, reveal=self._revealed[1])
+        return props
 
     def handle_native(self, data):
         entry = next((e for e in self._cells.values() if e['token'] == data['cell']), None)
@@ -99,8 +111,14 @@ class Table(TableData, BrowserNode):
                 return False
         except (IndexError, KeyError, AttributeError):
             return False
+        if data['action'] == 'select' and self.selection is None:
+            return False
         if data['action'] != 'commit':
-            self._dispatch(info, double=data['action'] == 'dblclick')
+            # Only the cell token crosses the wire; the row and its key are resolved here.
+            if self.selection is not None and data['action'] != 'dblclick':
+                select_row(self, info[0])
+            if data['action'] != 'select':
+                self._dispatch(info, double=data['action'] == 'dblclick')
             return True
         if not self._editable(info) or data['edit_seq'] <= entry['seq']:
             return False

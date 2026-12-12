@@ -1,6 +1,6 @@
 from __future__ import annotations
 from .. import _typing as _t
-from .._table import CellEdit, TableData, TableNode, text
+from .._table import CellEdit, TableData, TableNode, same_key, select_row, selected_row, text
 from .base import *
 from .overlay import create_dialog, Handlers
 
@@ -15,7 +15,8 @@ def _text_width(obj, value):
 
 class Table(TableData, LBaseWidget):
     """lv_table; headers occupy the first row/column. Double click (or Enter)
-    edits a cell in a dialog."""
+    edits a cell in a dialog. lv_table keeps no selection, so the row of
+    selection= is drawn here: its cells swap text and background colour."""
     expand_x_prio = expand_y_prio = 4
     pui_terminal = False
     _always_clickable = True
@@ -23,9 +24,9 @@ class Table(TableData, LBaseWidget):
 
     def __init__(self, model: _t.Any = None, autofit: bool = True, columnHeader: _t.Sequence[_t.Any] | None = None,
                  rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None,
-                 rowCount: int | None = None) -> None:
+                 rowCount: int | None = None, selection: _t.Any = None) -> None:
         super().__init__()
-        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount)
+        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount, selection)
 
     def create(self, parent):
         obj = lib.lv_table_create(parent)
@@ -75,8 +76,78 @@ class Table(TableData, LBaseWidget):
             for c in range(cols + left):
                 width = max([_text_width(obj, values.get((r, c), '')) for r in range(rows + top)] + [20])
                 lib.lv_table_set_column_width(obj, c, width + pad + 2)
+        self._sync_selection(rows, top, left)
         self._check_editor()
         super().postSync()
+
+    def _sync_selection(self, rows, top, left):
+        obj = self.ui
+        store = self._native.store
+        enabled = self.selection is not None
+        if enabled != store.get('selecting', False):
+            store['selecting'] = enabled
+            if enabled:
+                if not store.get('draw_events'):
+                    store['draw_events'] = True
+                    self._native.listen(lib.LV_EVENT_DRAW_TASK_ADDED)
+                lib.lv_obj_add_flag(obj, lib.LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS)
+            else:
+                lib.lv_obj_remove_flag(obj, lib.LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS)
+        row = selected_row(self, rows)
+        selected = None if row is None else row + top
+        key = None if row is None else self.selection.value
+        moved = key is not None and not same_key(key, store.get('selected_key'))
+        store['selected_key'] = key
+        if enabled:
+            store['colors'] = (lib.lv_obj_get_style_text_color(obj, lib.LV_PART_ITEMS),
+                               lib.lv_obj_get_style_bg_color(obj, lib.LV_PART_ITEMS))
+        if selected != store.get('selected'):
+            store['selected'] = selected
+            lib.lv_obj_invalidate(obj)
+        if moved:
+            # Only a selection that changed scrolls into view (and takes the
+            # keypad cursor along); a refresh keeps the position. Posted: a
+            # new table has no size until this sync has laid it out.
+            cell = self._selected()
+            col = cell[1] if cell else left
+            native = self._native
+
+            def reveal():
+                if native.obj is not None and native.store.get('selected') == selected:
+                    lib.lv_table_set_selected_cell(native.obj, selected, col)
+            runtime.post(reveal)
+
+    def _draw_task(self, e):
+        store = self._native.store
+        selected = store.get('selected')
+        if selected is None:
+            return
+        task = lib.lv_event_get_draw_task(e)
+        base = ffi.cast('lv_draw_dsc_base_t *', lib.lv_draw_task_get_draw_dsc(task))
+        if base.id1 != selected or base.part != lib.LV_PART_ITEMS:
+            return
+        fill = lib.lv_draw_task_get_fill_dsc(task)
+        label = lib.lv_draw_task_get_label_dsc(task) if fill == ffi.NULL else ffi.NULL
+        if fill == ffi.NULL and label == ffi.NULL:
+            return
+        text_color, bg_color = store['colors']
+        if lib.lv_obj_has_state(self.ui, lib.LV_STATE_FOCUS_KEY):
+            # The keypad cursor stays visible inside the row as a plain cell.
+            row = ffi.new('uint32_t *')
+            col = ffi.new('uint32_t *')
+            lib.lv_table_get_selected_cell(self.ui, row, col)
+            if (row[0], col[0]) == (base.id1, base.id2):
+                text_color, bg_color = bg_color, text_color
+        if fill != ffi.NULL:
+            fill.color = text_color
+            fill.opa = 255
+        else:
+            label.color = bg_color
+
+    def _select(self, row):
+        node = self.get_node()
+        if not node.destroyed and 0 <= row < node._dimensions()[0]:
+            select_row(node, row)
 
     def _selected(self):
         """The cell under the pointer. lv_table clears its selection on
@@ -90,12 +161,18 @@ class Table(TableData, LBaseWidget):
         return row[0], col[0]
 
     def _lv_event(self, code, e):
-        if code == lib.LV_EVENT_VALUE_CHANGED:
+        if code == lib.LV_EVENT_DRAW_TASK_ADDED:
+            self._draw_task(e)
+        elif code == lib.LV_EVENT_VALUE_CHANGED:
             row = ffi.new('uint32_t *')
             col = ffi.new('uint32_t *')
             lib.lv_table_get_selected_cell(self.ui, row, col)
             if row[0] != lib.LV_TABLE_CELL_NONE and col[0] != lib.LV_TABLE_CELL_NONE:
                 self._native.store['cell'] = (row[0], col[0])
+                if self.selection is not None:
+                    # Sent on a pointer release over a cell and on keypad moves.
+                    index = row[0] - self._offsets()[0]
+                    runtime.post(lambda: self._select(index))
         elif code == lib.LV_EVENT_KEY and lib.lv_event_get_key(e) == lib.LV_KEY_ENTER:
             # A keypad release still targets the focused object: opening the
             # editor (and moving focus) on press would hand it that release.

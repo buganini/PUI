@@ -5,34 +5,78 @@ from textual import containers, widgets
 from textual.screen import ModalScreen
 
 from .base import TBase
-from .._table import CellEdit, TableData, TableNode, text
+from .._table import CellEdit, TableData, TableNode, same_key, select_row, selected_row, text
+
+_NAVIGATION = ('up', 'down', 'pageup', 'pagedown', 'home', 'end', 'ctrl+home', 'ctrl+end')
 
 
 class _DataTable(widgets.DataTable):
     """Translate native cell activation without depending on hit-test internals."""
     _click_chain = 0
+    _restoring = False  # the table is moving the cursor itself
+    _reveal = False     # the current click showed a hidden cursor
+    _selected = None
+
+    def _bound(self):
+        node = self.puinode.get_node()
+        return None if node.destroyed or node.selection is None else node
+
+    def _select(self, row):
+        node = self._bound()
+        if node is not None and 0 <= row < node._dimensions()[0]:
+            select_row(node, row)
+
+    def _settle(self):
+        node = self._bound()
+        if node is not None and selected_row(node, node._dimensions()[0]) is None:
+            self.show_cursor = False
+
+    def watch_cursor_coordinate(self, old_coordinate, new_coordinate):
+        super().watch_cursor_coordinate(old_coordinate, new_coordinate)
+        # Synchronous, unlike CellHighlighted: tells a user move from a restore.
+        if not self._restoring and old_coordinate.row != new_coordinate.row and getattr(self, 'puinode', None):
+            self._select(new_coordinate.row)
 
     def on_click(self, event):
         self._click_chain = event.chain
+        self._reveal = not self.show_cursor and self._bound() is not None
+        if self._reveal:
+            # DataTable ignores cell clicks while the cursor is hidden. Show it for
+            # this click; _settle hides it again if the click selected no row.
+            self.show_cursor = True
+            self.call_later(self._settle)
 
     def on_key(self, event):
         self._click_chain = 0
+        self._reveal = False
+        if not self.show_cursor and event.key in _NAVIGATION and self._bound() is not None:
+            # A hidden cursor cannot move: the first navigation key selects its row.
+            event.stop()
+            self._select(self.cursor_coordinate.row)
 
     def action_select_cursor(self):
         self._click_chain = 0
+        self._reveal = False
         super().action_select_cursor()
 
     def on_data_table_cell_selected(self, event):
         event.stop()
         node = self.puinode.get_node()
         chain, self._click_chain = self._click_chain, 0
+        reveal, self._reveal = self._reveal, False
         if node.destroyed:
             return
         row_key, col_key = event.cell_key
         # Resolve keys again: the native message may predate a redraw.
         if row_key.value not in node._rows or col_key.value not in node._columns:
             return
-        info = node._cell(node._rows.index(row_key.value), node._columns.index(col_key.value))
+        row = node._rows.index(row_key.value)
+        if reveal:
+            # The click landed on the hidden cursor's cell: it selects, like a click on any other row.
+            self.show_cursor = True
+            self._select(row)
+            return
+        info = node._cell(row, node._columns.index(col_key.value))
         if info is None:
             return
         target = node._target(info)
@@ -46,9 +90,10 @@ class Table(TableData, TBase):
     expand_x_prio = expand_y_prio = 4
 
     def __init__(self, model: _t.Any = None, autofit: bool = True, columnHeader: _t.Sequence[_t.Any] | None = None,
-                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None) -> None:
+                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None,
+                 selection: _t.Any = None) -> None:
         super().__init__()
-        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount)
+        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount, selection)
 
     def update(self, prev):
         if prev and prev.ui is not None:
@@ -62,6 +107,14 @@ class Table(TableData, TBase):
         super().update(prev)
 
     def postSync(self):
+        self.ui._restoring = True
+        try:
+            self._sync_rows()
+        finally:
+            self.ui._restoring = False
+        self._check_editor()
+
+    def _sync_rows(self):
         rows, cols = self._dimensions()
         keys = [self._row_key(r) for r in range(rows)]
         columns = [str(c) for c in range(cols)]
@@ -93,16 +146,28 @@ class Table(TableData, TBase):
                     if self.ui.get_cell(key, column) != values[r][c]:
                         self.ui.update_cell(key, column, values[r][c], update_width=self.autofit)
         self._schema, self._rows, self._labels, self._columns = schema, keys, labels, columns
+        row = None
         if reset_rows:
             row = keys.index(cursor_key) if cursor_key in keys else min(coordinate.row, max(0, rows - 1))
+        target = selected_row(self, rows)
+        if target is not None:
+            row = target
+        selected = None if target is None else self.selection.value
+        reveal = target is not None and not same_key(selected, self.ui._selected)
+        self.ui._selected = selected
+        self.ui.show_cursor = self.selection is None or target is not None
+        if row is not None:
             self.ui.move_cursor(row=row, column=min(coordinate.column, max(0, cols - 1)), scroll=False)
-            self.ui.call_after_refresh(self._restore_scroll, self._generation, scroll)
-        self._check_editor()
+        if reset_rows or reveal or self.ui.cursor_coordinate.row != coordinate.row:
+            # Moving the cursor scrolls to it; only a changed selection may.
+            self.ui.call_after_refresh(self._restore_scroll, self._generation, scroll, reveal)
 
-    def _restore_scroll(self, generation, scroll):
+    def _restore_scroll(self, generation, scroll, reveal=False):
         node = self.get_node()
         if not node.destroyed and node._generation is generation:
             node.ui.scroll_to(x=scroll[0], y=scroll[1], animate=False, force=True, immediate=True)
+            if reveal:
+                node.ui.move_cursor(animate=False)
 
     def _open_editor(self, target, value):
         self.editor = _CellEditor(self, target, value)

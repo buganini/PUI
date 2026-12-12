@@ -476,6 +476,21 @@ void lv_table_set_selected_cell(lv_obj_t * obj, uint16_t row, uint16_t col);
 int32_t lv_obj_get_style_pad_left(const lv_obj_t * obj, lv_part_t part);
 int32_t lv_obj_get_style_pad_right(const lv_obj_t * obj, lv_part_t part);
 
+/* Draw task events: Table(selection=...) recolours the cells of the selected row */
+typedef struct _lv_draw_task_t lv_draw_task_t;
+typedef struct { uint32_t part; uint32_t id1; uint32_t id2; ...; } lv_draw_dsc_base_t;
+typedef struct { lv_opa_t opa; lv_color_t color; ...; } lv_draw_fill_dsc_t;
+#define LV_EVENT_DRAW_TASK_ADDED ...
+#define LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS ...
+#define LV_STATE_FOCUS_KEY ...
+lv_draw_task_t * lv_event_get_draw_task(lv_event_t * e);
+void * lv_draw_task_get_draw_dsc(const lv_draw_task_t * t);
+lv_draw_fill_dsc_t * lv_draw_task_get_fill_dsc(lv_draw_task_t * task);
+lv_draw_label_dsc_t * lv_draw_task_get_label_dsc(lv_draw_task_t * task);
+lv_color_t lv_obj_get_style_bg_color(const lv_obj_t * obj, lv_part_t part);
+lv_color_t lv_obj_get_style_text_color(const lv_obj_t * obj, lv_part_t part);
+lv_result_t lv_obj_invalidate(const lv_obj_t * obj);
+
 /* Overlays */
 #define LV_ALIGN_CENTER ...
 #define LV_ALIGN_TOP_LEFT ...

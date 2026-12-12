@@ -34,6 +34,63 @@ def decorate(cell, value):
     return prefix + text(value) + suffix
 
 
+def check_selection(selection):
+    """Validate Table(selection=...): a binding holding a row key, or None."""
+    if selection is not None and not hasattr(selection, 'value'):
+        raise TypeError('selection must be a binding with a value attribute or None')
+    return selection
+
+
+def same_key(a, b):
+    # State bindings coerce to the type of the value they hold (1 -> 1.0), so
+    # compare by equality, not by type.
+    try:
+        return bool(a == b)
+    except Exception:
+        return False
+
+
+def row_key(table, row):
+    """Selection key of a row: adapter rowKey(), a row TableNode's .id(), else the row number."""
+    if table.model is not None:
+        getter = getattr(table.model, 'rowKey', None)
+        return row if getter is None else getter(row)
+    if 0 <= row < len(table.children):
+        key = table.children[row]._id
+        if key is not None and key != '':
+            return key
+    return row
+
+
+def selected_row(table, rows):
+    """Row number the selection binding points at, or None when no row has that key."""
+    if table.selection is None:
+        return None
+    key = table.selection.value
+    if key is None:
+        return None
+    for row in range(rows):
+        if same_key(row_key(table, row), key):
+            return row
+    return None
+
+
+def select_row(table, row):
+    """The user picked a row (None: cleared it): write its key through the binding and redraw."""
+    node = table.get_node()
+    if node is None or node.destroyed or node.selection is None:
+        return
+    key = None if row is None else row_key(node, row)
+    current = node.selection.value
+    if (key is None and current is None) or (key is not None and same_key(current, key)):
+        return
+    node.selection.value = key
+    node = node.get_node()
+    root = None if node is None or node.destroyed else node.root
+    if root is not None and not root.destroyed:
+        root.redraw()
+
+
 class TableNode(PUINode):
     def __init__(self, data: _t.Any = '', *, display: _t.Any = None, choices: _t.Choices | None = None, prefix: _t.Any = '', suffix: _t.Any = '',
                  placeholder: _t.Any = None) -> None:
@@ -79,7 +136,8 @@ class TableNode(PUINode):
 class TableData:
     pui_terminal = False
 
-    def _init_table(self, model, autofit, columnHeader, rowHeader, columnCount, rowCount):
+    def _init_table(self, model, autofit, columnHeader, rowHeader, columnCount, rowCount, selection=None):
+        self.selection = check_selection(selection)
         for name, value in (('columnCount', columnCount), ('rowCount', rowCount)):
             if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
                 raise ValueError(name + ' must be a non-negative integer or None')

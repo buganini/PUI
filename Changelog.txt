@@ -1,4 +1,5 @@
 Unreleased:
+    * Add Table(selection=binding): single whole-row selection bound to a row key, restored by key after every update so it follows rows that are inserted, removed or reordered and survives adapter refreshes; BaseTableAdapter.rowKey(row) supplies the key (default: row number), declarative rows use their .id() (PySide6, wx, Textual, tkinter, Flet, Web/Pyodide, LVGL)
     * LVGL: add the font driver key (unscii or montserrat) to pick the font family of font_size, e.g. Montserrat 8 with the mono theme
     * LVGL: add the Tom Thumb 3x5 pixel font (font=tom_thumb): 32 characters per line on a 128x64 OLED; PUI_FONT_TOM_THUMB in lv_conf.h leaves it out of the build
     * LVGL: font=<path> loads a binary font file (lv_font_conv --format bin, or a BDF converted by csrc/fonts/bdf_to_lvgl.py) as the theme font; pui_lvgl_font() returns the theme font for measuring text; lv_binfont_create/lv_binfont_destroy are bound

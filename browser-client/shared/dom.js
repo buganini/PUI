@@ -30,7 +30,7 @@ const allowedProps = {MenuBar:[],Menu:['text'],MenuAction:['text','disabled'],Mo
   TextEdit:['text','placeholder','readonly','wrap'],Button:['text','disabled','icon'],TextField:['text','placeholder'],MaskedField:['text','placeholder'],Text:['text'],Html:['text','selectable','openURL'],Spacer:[],
   Divider:[],Scroll:['vertical','horizontal','scroll_x','scroll_y'],Grid:['columns'],Splitter:['vertical'],ProgressBar:['progress','maximum'],
   Views:['selected'],Tabs:['selected','position'],Tab:['label'],Checkbox:['text','checked','disabled'],RadioButton:['text','checked','disabled'],
-  ComboBox:['disabled','selected','editable','autoexpand','text'],ComboBoxItem:['text'],Canvas:['show_fps'],Stack:[],Tree:['nodes','expanded','selected','expandable'],Table:['rows','columns','column_header','row_headers','autofit'],Image:['src','alt']};
+  ComboBox:['disabled','selected','editable','autoexpand','text'],ComboBoxItem:['text'],Canvas:['show_fps'],Stack:[],Tree:['nodes','expanded','selected','expandable'],Table:['rows','columns','column_header','row_headers','autofit','selected','reveal'],Image:['src','alt']};
 
 function validate(state, imageURL) {
   if(state.roots.length>1 || (state.roots.length && state.nodes.get(state.roots[0])?.type!=='Window')) fail('Invalid root');
@@ -641,6 +641,7 @@ export class Renderer {
       for(const n of next.nodes.values())if(n.type==='Table')this.tables.sync(n.id,n.props,body.processed_seq);
       for(const n of next.nodes.values())if(n.type==='Tree')this.trees.sync(n,body.processed_seq);
       applyLayout(next,this.elements);
+      for(const n of next.nodes.values())if(n.type==='Table')this.tables.reveal(n.id,n.props);
       for(const n of next.nodes.values())if(n.type==='Splitter')this.splitters.get(n.id).sync(n);
       for(const n of next.nodes.values()) if(n.type==='Scroll') {
         const state=this.scrolls.get(n.id),e=this.elements.get(n.id);

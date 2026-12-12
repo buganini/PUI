@@ -98,6 +98,81 @@ const {chromium}=req('playwright');
     check(!host.querySelector('select') && host.querySelector('td').textContent==='Read only','Read-only cell kept an editor');
     r.canvases.destroy();host.remove();
 
+    {
+      // Table(selection=...): whole-row selection resolved by Python from a cell token.
+      const host=document.createElement('section');document.body.append(host);
+      const actions=[];let sequence=10;
+      const r=new Renderer(host,(type,body,done)=>{actions.push(body.data);done?.(sequence++);});
+      const cellOf=(token,editor=null)=>({token,text:token,editor,value:editor?token:null,choices:[],error:'',prefix:'',suffix:'',placeholder:''});
+      const rows=Array.from({length:30},(_,i)=>({id:'row'+i,cells:[cellOf('c'+i,i===1?'text':null),i===2?null:cellOf('d'+i)]}));
+      const props={rows,columns:['A','B'],column_header:true,row_headers:rows.map((_,i)=>'R'+i),autofit:true};
+      const node={id:'table',type:'Table',props,children:[],layout:{},style:{},bindings:{},events:{table:'event1'}};
+      const root={id:'window',type:'Window',props:{title:'Selection tests'},children:[node],layout:{},style:{},bindings:{},events:{}};
+      r.apply({mode:'snapshot',base_rev:null,rev:1,processed_seq:1,roots:[root],bindings:[],canvases:[]});
+      const update=(set,unset=[])=>r.apply({mode:'patch',base_rev:r.rev,rev:r.rev+1,processed_seq:sequence-1,
+        ops:[{op:'patch_node',node_id:'table',field:'props',set,unset}]});
+      const box=host.querySelector('.pui-Table'),body=box.querySelector('tbody');
+      const marked=()=>[...body.rows].map((tr,i)=>tr.getAttribute('aria-selected')==='true'?i:null).filter(i=>i!==null);
+      const click=(e,type='click')=>e.dispatchEvent(new MouseEvent(type,{bubbles:true}));
+      check(!body.querySelector('[aria-selected]'),'Table without selection marked rows');
+      click(body.rows[3].cells[0]);
+      check(actions.length===0,'Row header click of a table without selection sent a message');
+      click(body.rows[3].cells[1]);
+      check(actions.length===1 && actions[0].action==='click','Plain cell click changed');
+      update({selected:null,reveal:0});
+      check(marked().length===0 && body.rows[0].getAttribute('aria-selected')==='false','Empty selection marked a row');
+      update({selected:4,reveal:1});
+      check(String(marked())==='4','Selected row was not marked');
+      check(getComputedStyle(body.rows[4].cells[1]).backgroundColor!==getComputedStyle(body.rows[5].cells[1]).backgroundColor,
+        'Selected row is not highlighted');
+      let sent=actions.length;
+      click(body.rows[6].cells[2]);
+      check(actions.length===sent+1 && actions.at(-1).action==='click' && actions.at(-1).cell==='d6','Cell click must stay one click message');
+      click(body.rows[2].cells[2]);
+      check(actions.at(-1).action==='select' && actions.at(-1).cell==='c2','Blank cell did not select its row');
+      click(body.rows[7].cells[0]);
+      check(actions.at(-1).action==='select' && actions.at(-1).cell==='c7','Row header did not select its row');
+      sent=actions.length;click(body.rows[4].cells[0]);
+      check(actions.length===sent,'Selected row was selected again');
+      click(body.rows[1].cells[1],'dblclick');
+      const input=body.rows[1].querySelector('input');
+      check(input && actions.at(-1).action==='dblclick','Double click no longer opens the editor');
+      update({selected:1,reveal:2});
+      check(body.rows[1].querySelector('input')===input && String(marked())==='1','Selecting a row dropped its editor');
+      r.tables.finish('table');
+      body.rows[1].cells[1].focus();
+      body.rows[1].cells[1].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+      check(document.activeElement===body.rows[2].cells[1] && actions.at(-1).action==='select' && actions.at(-1).cell==='c2',
+        'Arrow key did not select the next row');
+      sent=actions.length;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+      check(actions.length===sent,'Horizontal arrow sent a selection');
+      const limit=document.createElement('style');limit.textContent='.pui-Table{max-height:120px !important}';host.append(limit);
+      box.scrollTop=0;update({selected:25,reveal:3});
+      const visible=i=>{const a=box.getBoundingClientRect(),b=body.rows[i].getBoundingClientRect();return b.top>=a.top-1 && b.bottom<=a.bottom+1;};
+      check(box.scrollTop>0 && visible(25),'Changed selection was not scrolled into view');
+      box.scrollTop=0;props.rows=[rows[29],...rows.slice(0,29)];props.row_headers=props.rows.map(row=>row.id);
+      update({rows:props.rows,row_headers:props.row_headers,selected:26,reveal:3});
+      check(box.scrollTop===0 && String(marked())==='26','Refresh with the same key moved the scroll position');
+      update({},['selected','reveal']);
+      check(!body.querySelector('[aria-selected]'),'Removing the selection left rows marked');
+      r.canvases.destroy();host.remove();
+    }
+    {
+      // An initial selection is revealed once the table has its laid-out size.
+      const host=document.createElement('section');host.style.cssText='height:150px;display:flex;flex-direction:column';document.body.append(host);
+      const r=new Renderer(host,()=>{});
+      const rows=Array.from({length:40},(_,i)=>({id:'row'+i,cells:[{token:'c'+i,text:'c'+i,editor:null,value:null,choices:[],error:'',prefix:'',suffix:'',placeholder:''}]}));
+      const node={id:'table',type:'Table',props:{rows,columns:['A'],column_header:false,row_headers:null,autofit:true,selected:35,reveal:1},
+        children:[],layout:{},style:{},bindings:{},events:{table:'event1'}};
+      const root={id:'window',type:'Window',props:{title:'Selection tests'},children:[node],layout:{},style:{},bindings:{},events:{}};
+      r.apply({mode:'snapshot',base_rev:null,rev:1,processed_seq:1,roots:[root],bindings:[],canvases:[]});
+      const box=host.querySelector('.pui-Table'),a=box.getBoundingClientRect(),b=box.querySelector('tbody').rows[35].getBoundingClientRect();
+      check(box.scrollHeight>box.clientHeight,'Selection test table does not scroll');
+      check(b.top>=a.top-1 && b.bottom<=a.bottom+1,'Initial selection was not scrolled into view');
+      r.canvases.destroy();host.remove();
+    }
+
     for(const autofit of [true,false])for(const [text,value,prefix,suffix] of [
       ['Price: $12345.67 USD','12345.67','Price: $',' USD'],
       ['A formatted display value','raw','',''],
@@ -123,6 +198,6 @@ const {chromium}=req('playwright');
     }
   });
   assert.deepEqual(errors,[]);
-  console.log('Table browser checks passed: permanent flat choices, keyboard selection/focus, padding-free shrinkable inputs, stable cell sizes, edits, cancel, validation, shared adapter, reconnect.');
+  console.log('Table browser checks passed: permanent flat choices, keyboard selection/focus, padding-free shrinkable inputs, stable cell sizes, edits, cancel, validation, shared adapter, reconnect, row selection.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

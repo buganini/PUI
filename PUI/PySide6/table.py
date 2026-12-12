@@ -3,7 +3,7 @@ from .. import _typing as _t
 from collections.abc import Mapping, Sequence
 
 from .. import *
-from .._table import decorate, decorations, placeholder
+from .._table import check_selection, decorate, decorations, placeholder, same_key, select_row, selected_row
 from .base import *
 
 class QtTableModelAdapter(QtCore.QAbstractTableModel):
@@ -310,8 +310,10 @@ class Table(QtBaseWidget):
         rowHeader: _t.Sequence[_t.Any] | None = None,
         columnCount: int | None = None,
         rowCount: int | None = None,
+        selection: _t.Any = None,
     ) -> None:
         super().__init__()
+        self.selection = check_selection(selection)
         for name, count in (("columnCount", columnCount), ("rowCount", rowCount)):
             if count is not None and (
                 not isinstance(count, int) or isinstance(count, bool) or count < 0
@@ -338,6 +340,13 @@ class Table(QtBaseWidget):
             self.qt_model = None
             self.curr_model = Prop()
             self.ui = QtWidgets.QTableView()
+            self.ui._pui_restoring = False
+            self.ui._pui_selection_model = None
+            self.ui._pui_selected = None
+
+        self.ui._pui_table = self
+        # The model reset below drops the selection and may move the view.
+        scroll = (self.ui.horizontalScrollBar().value(), self.ui.verticalScrollBar().value())
 
         self.ui.clicked.connect(self.on_item_clicked)
         self.ui.doubleClicked.connect(self.on_item_double_clicked)
@@ -370,7 +379,55 @@ class Table(QtBaseWidget):
         if self.autofit:
             self.ui.resizeColumnsToContents()
 
+        self._sync_selection(scroll)
+
         super().update(prev)
+
+    def _sync_selection(self, scroll):
+        ui = self.ui
+        View = QtWidgets.QAbstractItemView
+        rows = self.selection is not None
+        ui.setSelectionBehavior(View.SelectionBehavior.SelectRows if rows else View.SelectionBehavior.SelectItems)
+        ui.setSelectionMode(View.SelectionMode.SingleSelection if rows else View.SelectionMode.ExtendedSelection)
+        if not rows:
+            return
+        selection_model = ui.selectionModel()
+        if ui._pui_selection_model is not selection_model:
+            # setModel() installs a new selection model.
+            ui._pui_selection_model = selection_model
+            selection_model.selectionChanged.connect(
+                lambda *_, ui=ui, sm=selection_model: ui._pui_table._on_selection_changed(sm))
+        row = selected_row(self, self.qt_model.rowCount(None))
+        key = None if row is None else self.selection.value
+        ui._pui_restoring = True
+        try:
+            if row is None:
+                selection_model.clearSelection()
+            else:
+                current = ui.currentIndex()
+                index = self.qt_model.index(row, current.column() if current.isValid() else 0)
+                Flag = QtCore.QItemSelectionModel.SelectionFlag
+                selection_model.setCurrentIndex(index, Flag.ClearAndSelect | Flag.Rows)
+        finally:
+            ui._pui_restoring = False
+        moved = key is not None and not same_key(key, ui._pui_selected)
+        ui._pui_selected = key
+        if not moved:
+            # Only a selection that changed scrolls into view; a refresh keeps the position.
+            ui.horizontalScrollBar().setValue(scroll[0])
+            ui.verticalScrollBar().setValue(scroll[1])
+
+    def _on_selection_changed(self, selection_model):
+        ui = self.ui
+        if ui is None or ui._pui_restoring or selection_model is not ui._pui_selection_model:
+            return
+        rows = {index.row() for index in selection_model.selectedIndexes()}
+        current = selection_model.currentIndex()
+        if current.isValid() and current.row() in rows:
+            row = current.row()
+        else:
+            row = min(rows, default=None)
+        select_row(self, row)
 
     def on_item_clicked(self, index):
         self.get_node().qt_model.clicked(index)

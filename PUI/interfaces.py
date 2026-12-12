@@ -37,6 +37,13 @@ class BaseTableAdapter():
         """
         return f"Row {row}"
 
+    def rowKey(self, row: int) -> _t.Any:
+        """
+        Return a stable key identifying the row for Table(selection=...).
+        Defaults to the row number; must not return None.
+        """
+        return row
+
     def rowCount(self) -> int:
         """
         Return number of rows

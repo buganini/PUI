@@ -1,7 +1,7 @@
 from __future__ import annotations
 from .. import _typing as _t
 from .base import TkBaseWidget, tk, ttk, tkFont
-from .._table import CellEdit, TableData, TableNode, text
+from .._table import CellEdit, TableData, TableNode, same_key, select_row, selected_row, text
 
 
 class Table(TableData, TkBaseWidget):
@@ -9,9 +9,10 @@ class Table(TableData, TkBaseWidget):
     expand_x_prio = expand_y_prio = 4
 
     def __init__(self, model: _t.Any = None, autofit: bool = True, columnHeader: _t.Sequence[_t.Any] | None = None,
-                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None) -> None:
+                 rowHeader: _t.Sequence[_t.Any] | None = None, columnCount: int | None = None, rowCount: int | None = None,
+                 selection: _t.Any = None) -> None:
         super().__init__()
-        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount)
+        self._init_table(model, autofit, columnHeader, rowHeader, columnCount, rowCount, selection)
 
     @property
     def outer(self):
@@ -22,6 +23,7 @@ class Table(TableData, TkBaseWidget):
             self.ui, self.frame = prev.ui, prev.frame
             self.editor = prev.editor
             self._active_column = prev._active_column
+            self._shown, self._selected = prev._shown, prev._selected
         else:
             self.frame = ttk.Frame(self.tkparent.inner)
             self.frame.grid_rowconfigure(0, weight=1)
@@ -34,9 +36,11 @@ class Table(TableData, TkBaseWidget):
             horizontal.grid(row=1, column=0, sticky='ew')
             self.ui.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
             self._active_column = 0
+            self._shown, self._selected = (), None
             self.ui.bind('<Button-1>', self._on_click)
             self.ui.bind('<Double-1>', self._on_double_click)
             self.ui.bind('<Return>', self._on_enter)
+            self.ui.bind('<<TreeviewSelect>>', self._on_select)
         super().update(prev)
 
     def postSync(self):
@@ -81,7 +85,38 @@ class Table(TableData, TkBaseWidget):
                             + [font.measure(row[c]) for row in values]) + 20
                 self.ui.column(str(c), width=max(20, width))
             self.ui.column('#0', width=max([20] + [font.measure(self._header('rowHeader', r)) + 20 for r in range(rows)]))
+        self._sync_selection()
         self._check_editor()
+
+    def _sync_selection(self):
+        if self.selection is None:
+            return
+        row = selected_row(self, len(self._rows))
+        key = None if row is None else self.selection.value
+        # <<TreeviewSelect>> is delivered later, so _on_select tells a restore
+        # from a user change by comparing against what was applied here.
+        self._shown = () if row is None else (self._rows[row],)
+        if tuple(self.ui.selection()) != self._shown:
+            self.ui.selection_set(self._shown)
+            if self._shown:
+                self.ui.focus(self._shown[0])
+        if key is not None and not same_key(key, self._selected):
+            self.ui.see(self._shown[0])
+        self._selected = key
+
+    def _on_select(self, event):
+        node = self.get_node()
+        if node.destroyed or node.selection is None:
+            return
+        shown = tuple(node.ui.selection())
+        if shown == node._shown:
+            return
+        row = next((node._rows.index(key) for key in shown if key in node._rows), None)
+        select_row(node, row)
+        node = node.get_node()
+        if not node.destroyed and node.ui is not None:
+            # A write that did not take (or a duplicate key) leaves no redraw to undo the pick.
+            node._sync_selection()
 
     def _pointer(self, event, double=False):
         node = self.get_node()

@@ -2,7 +2,11 @@
 export function validateTable(p) {
   const keys=(v,names)=>v && Object.keys(v).sort().join(',')===names.split(' ').sort().join(',');
   const strings=v=>Array.isArray(v) && v.every(x=>typeof x==='string');
-  if(!keys(p,'rows columns column_header row_headers autofit') || !strings(p.columns) ||
+  // selection=None tables carry neither key.
+  const selection=p && ('selected' in p || 'reveal' in p);
+  if(!keys(p,'rows columns column_header row_headers autofit'+(selection?' selected reveal':'')) || !strings(p.columns) ||
+    (selection && (!Number.isSafeInteger(p.reveal) || p.reveal<0 || (p.selected!==null &&
+      (!Number.isInteger(p.selected) || p.selected<0 || !Array.isArray(p.rows) || p.selected>=p.rows.length)))) ||
     typeof p.column_header!=='boolean' || typeof p.autofit!=='boolean' || !Array.isArray(p.rows) ||
     (p.row_headers!==null && (!strings(p.row_headers) || p.row_headers.length!==p.rows.length)) ||
     p.rows.length*p.columns.length>10000 || Math.max(p.rows.length,p.columns.length)>10000)throw Error('Invalid Table');
@@ -39,7 +43,8 @@ export class Tables {
       const moves={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]};
       if(moves[event.key]) {
         event.preventDefault();const [dr,dc]=moves[event.key],r=td.parentElement.sectionRowIndex,c=td.cellIndex;
-        this.records.get(id).body.rows[r+dr]?.cells[c+dc]?.focus();
+        const next=this.records.get(id).body.rows[r+dr]?.cells[c+dc];
+        if(next){next.focus();if(dr)this.select(id,next.parentElement);}
       }
     });
   }
@@ -49,10 +54,22 @@ export class Tables {
     r.actions('event',{node_id:id,event:'table',token:n.events.table,observed_render_rev:r.rev,
       data:{cell,action,value,edit_seq:++s.sequence}},done);
   }
+  // Row selection: Python resolves the row and its key from any cell token of the row.
+  select(id,tr) {
+    const cell=tr.querySelector(':scope > td[data-cell]');
+    if(this.renderer.state.nodes.get(id)?.props.selected===undefined || !cell || tr.getAttribute('aria-selected')==='true')return;
+    this.send(id,cell.dataset.cell,'select');
+  }
   activate(id,event,double) {
     if(this.renderer.applying || this.renderer.dirty)return;
     const td=event.target.closest('td'),s=this.records.get(id);
-    if(!td || !s.body.contains(td) || !td.dataset.cell || event.target.matches('input,option'))return;
+    if(event.target.matches('input,option'))return;
+    if(!td || !s.body.contains(td) || !td.dataset.cell) {
+      // Blank cells and row headers have no click callback but still select their row.
+      const tr=event.target.closest('tr');
+      if(!double && tr?.parentElement===s.body)this.select(id,tr);
+      return;
+    }
     event.stopPropagation();
     if(event.target.matches('select')) {
       this.send(id,td.dataset.cell,double?'dblclick':'click');return;
@@ -180,6 +197,10 @@ export class Tables {
       });
     });
     for(const [key,tr] of s.rows)if(!wanted.has(key)){tr.remove();s.rows.delete(key);}
+    [...s.body.rows].forEach((tr,r)=>{
+      if(p.selected===undefined)tr.removeAttribute('aria-selected');
+      else tr.setAttribute('aria-selected',String(r===p.selected));
+    });
     s.cells=cells;
     const e=s.editor,c=e && cells.get(e.token)?.data;
     if(e && !c)this.finish(id);
@@ -203,6 +224,16 @@ export class Tables {
     }
     if(p.autofit)for(const th of h.children)th.style.width='';
     if(focus?.isConnected && !focus.disabled && document.activeElement===document.body)focus.focus();
+  }
+  // Runs after layout. Reveal only a selection whose key changed; a plain refresh keeps the scroll position.
+  reveal(id,p) {
+    const s=this.records.get(id);
+    if(p.selected!=null && p.reveal!==s.reveal) {
+      const box=s.table.parentElement,area=box.getBoundingClientRect(),row=s.body.rows[p.selected].getBoundingClientRect();
+      const top=area.top+box.clientTop,bottom=top+box.clientHeight;
+      if(row.top<top)box.scrollTop-=top-row.top;else if(row.bottom>bottom)box.scrollTop+=Math.min(row.bottom-bottom,row.top-top);
+    }
+    s.reveal=p.reveal;
   }
   remove(id){this.records.delete(id);}
 }

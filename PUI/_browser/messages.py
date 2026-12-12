@@ -64,7 +64,7 @@ def validate_client_body(kind, body):
         elif body['event'] == 'table':
             data = body['data']
             _fields(data, 'cell action value edit_seq')
-            _require(_text(data['cell']) and data['action'] in ('click', 'dblclick', 'commit') and
+            _require(_text(data['cell']) and data['action'] in ('click', 'dblclick', 'select', 'commit') and
                      _integer(data['edit_seq'], 1) and
                      (data['value'] is None or type(data['value']) in (str, bool) or _integer(data['value'])))
         elif body['event'] == 'click':

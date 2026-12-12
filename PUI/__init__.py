@@ -1,4 +1,4 @@
-__version__ = "1.12"
+__version__ = "1.13"
 
 from .drop import DropEvent, DropFile
 from .options import Options
